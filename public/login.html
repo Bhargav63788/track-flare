@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sign In — TrackFlare Bus Tracker</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <canvas id="radarCanvas" aria-hidden="true"></canvas>
+  <div class="radar-vignette" aria-hidden="true"></div>
+
+  <main class="auth-shell">
+    <section class="glass-card" aria-label="Passenger Login">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+          </svg>
+        </div>
+        <span class="auth-badge">Live Transit Radar</span>
+        <h1 class="auth-title">Welcome Back</h1>
+        <p class="auth-subtitle">Sign in to access your real-time bus map and assigned route updates.</p>
+      </div>
+
+      <div id="alertBox" class="alert-box" role="alert"></div>
+
+      <form id="loginForm" class="form-stack" novalidate>
+        <div class="field">
+          <label for="identifier">Email Address or Phone Number</label>
+          <div class="input-wrap has-icon">
+            <span class="input-icon" aria-hidden="true">👤</span>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              autocomplete="username"
+              placeholder="name@example.com or 10-digit phone"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap has-icon has-toggle">
+            <span class="input-icon" aria-hidden="true">🔒</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              required
+            >
+            <button type="button" class="btn-eye" data-toggle-password="password" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <div class="form-row-between">
+          <label class="checkbox-label">
+            <input type="checkbox" id="rememberMe" name="rememberMe">
+            <span>Remember me</span>
+          </label>
+          <a class="auth-link" href="/forgot-password">Forgot password?</a>
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-primary">
+          <span>Sign In to Live Map</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        New passenger? <a class="auth-link" href="/register">Create an account</a>
+      </div>
+
+      <div class="security-note">
+        <span>🛡️</span>
+        <span>Protected with HTTP-only encrypted sessions</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/radar-bg.js"></script>
+  <script src="/auth.js"></script>
+  <script>
+    (function () {
+      const { apiJson, showAlert, setButtonLoading, bindPasswordToggles } = window.TrackFlareAuth;
+      bindPasswordToggles();
+
+      const form = document.getElementById("loginForm");
+      const alertBox = document.getElementById("alertBox");
+      const btnSubmit = document.getElementById("btnSubmit");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showAlert(alertBox, "");
+
+        const identifier = document.getElementById("identifier").value.trim();
+        const password = document.getElementById("password").value;
+        const rememberMe = document.getElementById("rememberMe").checked;
+
+        if (!identifier || !password) {
+          showAlert(alertBox, "Please enter your email or phone number and password.", "error");
+          return;
+        }
+
+        setButtonLoading(btnSubmit, true, "Signing in...");
+        try {
+          const { ok, data } = await apiJson("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ identifier, password, rememberMe })
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Unable to sign in. Please try again.", "error");
+            setButtonLoading(btnSubmit, false);
+            return;
+          }
+          showAlert(alertBox, "Signed in successfully! Redirecting...", "success");
+          window.location.href = data.redirectTo || "/track.html";
+        } catch {
+          showAlert(alertBox, "Network error. Please check your connection and try again.", "error");
+          setButtonLoading(btnSubmit, false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -357,6 +357,18 @@ export class BusTrackerHub extends DurableObject {
 
     this.ctx.acceptWebSocket(server);
 
+    // Attach Worker-verified session identity (survives WebSocket hibernation)
+    const authUserId = request.headers.get("x-auth-user-id") || null;
+    const authRole = request.headers.get("x-auth-role") || null;
+    const authBusId = request.headers.get("x-auth-bus-id") || null;
+    if (typeof server.serializeAttachment === "function") {
+      server.serializeAttachment({
+        userId: authUserId,
+        role: authRole,
+        assignedBusId: authBusId
+      });
+    }
+
     // Build and emit initial state_init (strictly shielding off-route coordinates)
     const activeState = this.getActiveBusState();
     const latestLoc = activeState ? activeState.latestLocation : null;
@@ -421,7 +433,18 @@ export class BusTrackerHub extends DurableObject {
       return;
     }
 
+    const meta =
+      typeof ws.deserializeAttachment === "function" ? ws.deserializeAttachment() || {} : {};
+    const isAuthority = meta.role === "conductor" || meta.role === "admin";
+
     if (event === "conductor_start_session") {
+      if (!isAuthority) {
+        this.sendEvent(ws, "conductor_session_error", {
+          error: "Forbidden: Conductor or admin authorization required.",
+          status: 403
+        });
+        return;
+      }
       const result = await this.startNewTrackingSession(data || {});
       if (result.error) {
         this.sendEvent(ws, "conductor_session_error", result);
@@ -430,23 +453,24 @@ export class BusTrackerHub extends DurableObject {
     }
 
     if (event === "conductor_stop_session") {
+      if (!isAuthority) {
+        this.sendEvent(ws, "conductor_session_error", {
+          error: "Forbidden: Conductor or admin authorization required.",
+          status: 403
+        });
+        return;
+      }
       await this.stopActiveTrackingSession(data || {});
       return;
     }
 
     if (event === "conductor_location_update") {
-      // Optional GPS_API_KEY check when configured in Worker secrets
-      const requiredKey = this.env.GPS_API_KEY || "";
-      if (requiredKey && (!data || data.apiKey !== requiredKey)) {
-        // Still allow if request originated from authenticated session?
-        // Wait: preserve strict security if key is set and caller sends invalid/missing key
-        if (data && data.apiKey !== undefined && data.apiKey !== requiredKey) {
-          this.sendEvent(ws, "conductor_session_error", {
-            error: "Unauthorized: Invalid GPS API key",
-            status: 401
-          });
-          return;
-        }
+      if (!isAuthority) {
+        this.sendEvent(ws, "conductor_session_error", {
+          error: "Forbidden: Conductor or admin authorization required.",
+          status: 403
+        });
+        return;
       }
       await this.processLocationUpdate(data || {});
     }

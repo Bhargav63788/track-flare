@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Conductors — TrackFlare Admin</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <canvas id="radarCanvas" aria-hidden="true"></canvas>
+  <div class="radar-vignette" aria-hidden="true"></div>
+
+  <main class="auth-shell">
+    <section class="glass-card authority" style="max-width: 820px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
+        <div>
+          <span class="auth-badge">Admin Provisioning</span>
+          <h1 class="auth-title" style="margin-top:4px;">Conductor Accounts</h1>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="/route-editor.html" class="btn-secondary" style="text-decoration:none;">Route Editor</a>
+          <a href="/conductor.html" class="btn-secondary" style="text-decoration:none;">Conductor Console</a>
+          <button type="button" id="btnLogout" class="btn-secondary">Sign Out</button>
+        </div>
+      </div>
+
+      <div id="alertBox" class="alert-box" role="alert"></div>
+
+      <form id="createForm" class="form-stack" style="margin-bottom:24px;padding:16px;border-radius:14px;background:rgba(4,14,28,0.55);border:1px solid rgba(255,183,3,0.22);">
+        <div style="font-size:14px;font-weight:700;color:#fff;">Create New Conductor Account</div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="fullName">Full Name</label>
+            <div class="input-wrap"><input id="fullName" required placeholder="Conductor name"></div>
+          </div>
+          <div class="field">
+            <label for="employeeCode">Employee Code (optional)</label>
+            <div class="input-wrap"><input id="employeeCode" placeholder="COND-101"></div>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="email">Email Address</label>
+            <div class="input-wrap"><input id="email" type="email" required placeholder="conductor@fleet.org"></div>
+          </div>
+          <div class="field">
+            <label for="phone">Phone Number</label>
+            <div class="input-wrap"><input id="phone" type="tel" required placeholder="10-digit or +91..."></div>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="password">Initial Password</label>
+            <div class="input-wrap"><input id="password" type="password" required placeholder="Min 8 chars (letters + digits)"></div>
+          </div>
+          <div class="field">
+            <label for="assignedBusId">Assigned Bus</label>
+            <div class="input-wrap">
+              <select id="assignedBusId">
+                <option value="">Unassigned</option>
+                <option value="BUS-01">BUS-01</option>
+                <option value="BUS-02">BUS-02</option>
+                <option value="BUS-03">BUS-03</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <button type="submit" id="btnCreate" class="btn-primary">Create Conductor &amp; Send Verification OTPs</button>
+      </form>
+
+      <div id="verifyPanel" class="otp-panel" style="display:none;margin-bottom:20px;">
+        <div class="otp-panel-header">
+          <div class="otp-panel-title">Verify New Conductor Contact OTPs</div>
+          <span class="otp-pill">Required before login</span>
+        </div>
+        <div class="form-grid-2">
+          <div class="otp-row">
+            <input id="condEmailOtp" class="otp-input" maxlength="6" placeholder="Email OTP">
+            <button type="button" id="btnCondVerifyEmail" class="btn-secondary">Verify Email</button>
+          </div>
+          <div class="otp-row">
+            <input id="condPhoneOtp" class="otp-input" maxlength="6" placeholder="SMS OTP">
+            <button type="button" id="btnCondVerifyPhone" class="btn-secondary">Verify Phone</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="conductor-table-wrap">
+        <table class="conductor-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Bus</th>
+              <th>Verified</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="conductorRows">
+            <tr><td colspan="6" style="text-align:center;color:#93b0cb;">Loading conductors...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/radar-bg.js"></script>
+  <script src="/auth.js"></script>
+  <script>
+    (function () {
+      const { apiJson, showAlert, setButtonLoading } = window.TrackFlareAuth;
+      const alertBox = document.getElementById("alertBox");
+      const tbody = document.getElementById("conductorRows");
+      const verifyPanel = document.getElementById("verifyPanel");
+
+      let activeConductorId = null;
+      let activeChallengeId = null;
+
+      async function loadConductors() {
+        const { ok, status, data } = await apiJson("/api/admin/conductors");
+        if (status === 401 || status === 403) {
+          window.location.href = "/conductor-login";
+          return;
+        }
+        if (!ok) {
+          showAlert(alertBox, data.error || "Failed to load conductors.", "error");
+          return;
+        }
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#93b0cb;">No conductors provisioned yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data
+          .map(
+            (c) => `
+          <tr>
+            <td><strong>${escapeHtml(c.fullName)}</strong><br><span style="color:#6b88a6;font-size:11px;">${escapeHtml(c.employeeCode || "")}</span></td>
+            <td>${escapeHtml(c.email)}<br><span style="color:#93b0cb;font-size:12px;">${escapeHtml(c.phone)}</span></td>
+            <td>${escapeHtml(c.assignedBusId || "—")}</td>
+            <td>${c.emailVerified ? "✉️✓" : "✉️✗"} ${c.phoneVerified ? "📱✓" : "📱✗"}</td>
+            <td><span class="otp-pill ${c.isActive ? "done" : ""}">${c.isActive ? "Active" : "Disabled"}</span></td>
+            <td>
+              <button type="button" class="btn-secondary" data-toggle-id="${escapeHtml(c.id)}" data-next-active="${!c.isActive}">
+                ${c.isActive ? "Deactivate" : "Activate"}
+              </button>
+              ${
+                !c.emailVerified || !c.phoneVerified
+                  ? `<button type="button" class="btn-secondary" data-send-otp="${escapeHtml(c.id)}" style="margin-top:4px;">Send OTP</button>`
+                  : ""
+              }
+            </td>
+          </tr>`
+          )
+          .join("");
+
+        tbody.querySelectorAll("[data-toggle-id]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-toggle-id");
+            const isActive = btn.getAttribute("data-next-active") === "true";
+            const res = await apiJson(`/api/admin/conductors/${id}/status`, {
+              method: "PATCH",
+              body: JSON.stringify({ isActive })
+            });
+            if (!res.ok) showAlert(alertBox, res.data.error || "Update failed.", "error");
+            else showAlert(alertBox, `Conductor ${isActive ? "activated" : "deactivated & signed out"}.`, "success");
+            loadConductors();
+          });
+        });
+
+        tbody.querySelectorAll("[data-send-otp]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-send-otp");
+            const res = await apiJson(`/api/admin/conductors/${id}/send-verification`, { method: "POST" });
+            if (!res.ok) {
+              showAlert(alertBox, res.data.error || "Failed to send OTP.", "error");
+              return;
+            }
+            activeConductorId = id;
+            activeChallengeId = res.data.challengeId;
+            verifyPanel.style.display = "flex";
+            showAlert(alertBox, res.data.message, "success");
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[m]));
+      }
+
+      document.getElementById("createForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showAlert(alertBox, "");
+        const btn = document.getElementById("btnCreate");
+        setButtonLoading(btn, true, "Provisioning...");
+        try {
+          const { ok, data } = await apiJson("/api/admin/conductors", {
+            method: "POST",
+            body: JSON.stringify({
+              fullName: document.getElementById("fullName").value.trim(),
+              employeeCode: document.getElementById("employeeCode").value.trim() || null,
+              email: document.getElementById("email").value.trim(),
+              phone: document.getElementById("phone").value.trim(),
+              password: document.getElementById("password").value,
+              assignedBusId: document.getElementById("assignedBusId").value || null
+            })
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Creation failed.", "error");
+            return;
+          }
+          activeConductorId = data.conductor.id;
+          activeChallengeId = data.challengeId;
+          if (data.verificationSent) {
+            verifyPanel.style.display = "flex";
+            showAlert(alertBox, "Conductor created & verification OTPs sent!", "success");
+          } else {
+            showAlert(
+              alertBox,
+              `Conductor created (pending verification). OTP delivery note: ${data.verificationWarning || "Configure providers."}`,
+              "warning"
+            );
+          }
+          e.target.reset();
+          loadConductors();
+        } finally {
+          setButtonLoading(btn, false);
+        }
+      });
+
+      async function verifyCond(channel) {
+        if (!activeConductorId || !activeChallengeId) return;
+        const otp = document.getElementById(channel === "email" ? "condEmailOtp" : "condPhoneOtp").value.trim();
+        const res = await apiJson(`/api/admin/conductors/${activeConductorId}/verify-otp`, {
+          method: "POST",
+          body: JSON.stringify({ challengeId: activeChallengeId, channel, otp })
+        });
+        if (!res.ok) showAlert(alertBox, res.data.error || "Verification failed.", "error");
+        else showAlert(alertBox, `${channel === "email" ? "Email" : "Phone"} verified!`, "success");
+        loadConductors();
+      }
+
+      document.getElementById("btnCondVerifyEmail").addEventListener("click", () => verifyCond("email"));
+      document.getElementById("btnCondVerifyPhone").addEventListener("click", () => verifyCond("sms"));
+
+      document.getElementById("btnLogout").addEventListener("click", async () => {
+        await apiJson("/api/auth/logout", { method: "POST" });
+        window.location.href = "/conductor-login";
+      });
+
+      loadConductors();
+    })();
+  </script>
+</body>
+</html>

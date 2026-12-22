@@ -602,6 +602,11 @@
   <button class="btn-ctrl" id="btnZoomOut" style="justify-content: center;">
     ➖ Zoom Out
   </button>
+
+  <!-- Sign Out -->
+  <button class="btn-ctrl" id="btnSignOut" title="Sign out" style="justify-content: center; color: #c5221f;">
+    🚪 Sign Out
+  </button>
 </div>
 
 <!-- Bottom Status Card -->
@@ -1547,6 +1552,17 @@
 
   btnZoomIn.addEventListener("click", () => map.zoomIn());
   btnZoomOut.addEventListener("click", () => map.zoomOut());
+
+  const btnSignOut = document.getElementById("btnSignOut");
+  if (btnSignOut) {
+    btnSignOut.addEventListener("click", async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } finally {
+        window.location.href = "/login";
+      }
+    });
+  }
 
   // Periodically refresh ping timestamp display
   setInterval(updatePingTimeDisplay, 1000);

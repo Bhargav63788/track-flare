@@ -666,6 +666,12 @@
   <a href="/track.html" class="btn-ctrl" style="text-decoration: none;" title="Go to Passenger Live Tracking Map">
     <span>🚌</span> <span>Live Map</span>
   </a>
+  <a href="/admin-conductors.html" class="btn-ctrl" style="text-decoration: none;" title="Manage Conductor Accounts">
+    <span>🪪</span> <span>Conductors</span>
+  </a>
+  <button type="button" class="btn-ctrl" id="btnSignOut" style="justify-content: center; color: #c5221f;">
+    <span>🚪</span> <span>Sign Out</span>
+  </button>
 </div>
 
 <!-- Bottom Route Stats Bar -->
@@ -1659,6 +1665,17 @@
 
   btnZoomIn.addEventListener("click", () => map.zoomIn());
   btnZoomOut.addEventListener("click", () => map.zoomOut());
+
+  const btnSignOut = document.getElementById("btnSignOut");
+  if (btnSignOut) {
+    btnSignOut.addEventListener("click", async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } finally {
+        window.location.href = "/conductor-login";
+      }
+    });
+  }
 
   // Initialization
   initMap();

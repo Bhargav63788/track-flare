@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Authority Login — TrackFlare Dispatch</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <canvas id="radarCanvas" aria-hidden="true"></canvas>
+  <div class="radar-vignette" aria-hidden="true"></div>
+
+  <main class="auth-shell">
+    <section class="glass-card authority" aria-label="Conductor and Authority Login">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+          </svg>
+        </div>
+        <span class="auth-badge">Authorized Personnel Only</span>
+        <h1 class="auth-title">Conductor Portal</h1>
+        <p class="auth-subtitle">Restricted dispatch access for verified conductors and fleet administrators.</p>
+      </div>
+
+      <div id="alertBox" class="alert-box" role="alert"></div>
+
+      <form id="authorityForm" class="form-stack" novalidate>
+        <div class="field">
+          <label for="identifier">Authority Email, Phone, or Username</label>
+          <div class="input-wrap has-icon">
+            <span class="input-icon" aria-hidden="true">🪪</span>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              autocomplete="username"
+              placeholder="Authorized account identifier"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap has-icon has-toggle">
+            <span class="input-icon" aria-hidden="true">🔑</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter password"
+              required
+            >
+            <button type="button" class="btn-eye" data-toggle-password="password" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-primary">
+          <span>Verify &amp; Enter Console</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <div class="security-note" style="margin-top: 20px;">
+        <span>⚠️</span>
+        <span>Accounts are provisioned exclusively by fleet administrators. Unauthorized access is logged.</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/radar-bg.js"></script>
+  <script src="/auth.js"></script>
+  <script>
+    (function () {
+      const { apiJson, showAlert, setButtonLoading, bindPasswordToggles } = window.TrackFlareAuth;
+      bindPasswordToggles();
+
+      const form = document.getElementById("authorityForm");
+      const alertBox = document.getElementById("alertBox");
+      const btnSubmit = document.getElementById("btnSubmit");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showAlert(alertBox, "");
+
+        const identifier = document.getElementById("identifier").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (!identifier || !password) {
+          showAlert(alertBox, "Please enter your authority credentials.", "error");
+          return;
+        }
+
+        setButtonLoading(btnSubmit, true, "Authenticating...");
+        try {
+          const { ok, data } = await apiJson("/api/auth/conductor/login", {
+            method: "POST",
+            body: JSON.stringify({ identifier, password })
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Access denied.", "error");
+            setButtonLoading(btnSubmit, false);
+            return;
+          }
+          showAlert(alertBox, "Authorized! Launching console...", "success");
+          window.location.href = data.redirectTo || "/conductor.html";
+        } catch {
+          showAlert(alertBox, "Network error. Please try again.", "error");
+          setButtonLoading(btnSubmit, false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

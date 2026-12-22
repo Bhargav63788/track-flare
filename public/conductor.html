@@ -350,6 +350,9 @@
   <a href="/route-editor.html" target="_blank" class="link-tracker" style="color: #188038; font-weight: 700;">
     🛣️ Visual Route Planner &amp; Stops Drawer
   </a>
+  <button type="button" id="btnSignOut" class="link-tracker" style="background: none; border: none; color: #c5221f; cursor: pointer; font-family: inherit;">
+    🚪 Sign Out
+  </button>
 </div>
 
 <script>
@@ -1006,6 +1009,18 @@
 
   btnStartTracking.addEventListener("click", startTracking);
   btnStopTracking.addEventListener("click", stopTracking);
+
+  const btnSignOut = document.getElementById("btnSignOut");
+  if (btnSignOut) {
+    btnSignOut.addEventListener("click", async () => {
+      if (isTracking) await stopTracking();
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } finally {
+        window.location.href = "/conductor-login";
+      }
+    });
+  }
 
   // Initialize Conductor Dashboard
   initConductorMap();

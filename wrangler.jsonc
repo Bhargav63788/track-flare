@@ -6,7 +6,6 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
-
   // Non-sensitive runtime configuration.
   // For secrets (like GPS_API_KEY), use:
   //   npx wrangler secret put GPS_API_KEY
@@ -14,7 +13,6 @@
   "vars": {
     "ROUTE_TOLERANCE_METERS": "100"
   },
-
   // Static frontend assets (track.html, conductor.html, route-editor.html, bus.png, realtime.js)
   "assets": {
     "directory": "./public",
@@ -22,8 +20,16 @@
     "html_handling": "none",
     "run_worker_first": [
       "/",
+      "/track.html",
+      "/conductor.html",
+      "/route-editor.html",
       "/routes",
       "/routes.html",
+      "/admin-conductors.html",
+      "/login",
+      "/register",
+      "/forgot-password",
+      "/conductor-login",
       "/ws",
       "/socket.io/*",
       "/api/*",
@@ -34,7 +40,6 @@
       "/clear-history"
     ]
   },
-
   // Cloudflare D1 Database Binding (manual setup)
   // Create the D1 database in the Cloudflare Dashboard, run the SQL files in
   // `migrations/` manually, then replace `database_id` below with your real ID.
@@ -43,10 +48,10 @@
       "binding": "DB",
       "database_name": "track-flare-db",
       "database_id": "6cd9a0bf-28a6-47cf-a6a7-2269eb3add8f",
-      "migrations_dir": "migrations"
+      "migrations_dir": "migrations",
+      "remote": true
     }
   ],
-
   // Durable Object Binding for WebSockets & Shared Live Tracking State
   "durable_objects": {
     "bindings": [
@@ -56,7 +61,6 @@
       }
     ]
   },
-
   // Durable Object SQLite storage migration (required on free & paid plans)
   "migrations": [
     {
@@ -66,7 +70,6 @@
       ]
     }
   ],
-
   "observability": {
     "enabled": true
   }

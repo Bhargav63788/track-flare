@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Create Account — TrackFlare Bus Tracker</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <canvas id="radarCanvas" aria-hidden="true"></canvas>
+  <div class="radar-vignette" aria-hidden="true"></div>
+
+  <main class="auth-shell">
+    <section class="glass-card wide" aria-label="Passenger Registration">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+          </svg>
+        </div>
+        <span class="auth-badge">Passenger Registration</span>
+        <h1 class="auth-title" id="pageTitle">Create Your Account</h1>
+        <p class="auth-subtitle" id="pageSubtitle">Both your email address and phone number will be verified before activation.</p>
+      </div>
+
+      <div class="step-dots" aria-hidden="true">
+        <span id="dot1" class="step-dot active"></span>
+        <span id="dot2" class="step-dot"></span>
+      </div>
+
+      <div id="alertBox" class="alert-box" role="alert"></div>
+
+      <!-- STEP 1: Account Details -->
+      <form id="registerForm" class="form-stack" novalidate>
+        <div class="field">
+          <label for="fullName">Full Name</label>
+          <div class="input-wrap has-icon">
+            <span class="input-icon" aria-hidden="true">👤</span>
+            <input id="fullName" type="text" autocomplete="name" placeholder="Enter your full name" required>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="phone">Phone Number</label>
+            <div class="input-wrap has-icon">
+              <span class="input-icon" aria-hidden="true">📱</span>
+              <input id="phone" type="tel" autocomplete="tel" placeholder="10-digit or +91..." required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email Address</label>
+            <div class="input-wrap has-icon">
+              <span class="input-icon" aria-hidden="true">✉️</span>
+              <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-wrap has-toggle">
+              <input id="password" type="password" autocomplete="new-password" placeholder="Min 8 chars (letters + digits)" required>
+              <button type="button" class="btn-eye" data-toggle-password="password" aria-label="Show password">👁</button>
+            </div>
+            <div class="strength-bar"><div id="strengthFill" class="strength-fill"></div></div>
+          </div>
+
+          <div class="field">
+            <label for="confirmPassword">Confirm Password</label>
+            <div class="input-wrap has-toggle">
+              <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password" required>
+              <button type="button" class="btn-eye" data-toggle-password="confirmPassword" aria-label="Show password">👁</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="btnStartReg" class="btn-primary">
+          <span>Send Verification Codes</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <!-- STEP 2: Dual Email & SMS OTP Verification -->
+      <div id="otpStep" class="form-stack" style="display: none;">
+        <!-- Email Verification Box -->
+        <div id="emailPanel" class="otp-panel">
+          <div class="otp-panel-header">
+            <div>
+              <div class="otp-panel-title">✉️ Email Verification</div>
+              <div id="emailDest" class="otp-dest">Code sent to your email</div>
+            </div>
+            <span id="emailPill" class="otp-pill">Pending</span>
+          </div>
+          <div class="otp-row">
+            <input id="emailOtp" class="otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Email OTP code">
+            <button type="button" id="btnVerifyEmail" class="btn-secondary">Verify Email</button>
+          </div>
+          <div class="otp-footer">
+            <span>Expires in 5 minutes</span>
+            <button type="button" id="btnResendEmail" class="btn-link">Resend Email OTP</button>
+          </div>
+        </div>
+
+        <!-- Phone SMS Verification Box -->
+        <div id="phonePanel" class="otp-panel">
+          <div class="otp-panel-header">
+            <div>
+              <div class="otp-panel-title">📱 Phone SMS Verification</div>
+              <div id="phoneDest" class="otp-dest">Code sent to your phone</div>
+            </div>
+            <span id="phonePill" class="otp-pill">Pending</span>
+          </div>
+          <div class="otp-row">
+            <input id="phoneOtp" class="otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="SMS OTP code">
+            <button type="button" id="btnVerifyPhone" class="btn-secondary">Verify Phone</button>
+          </div>
+          <div class="otp-footer">
+            <span>Expires in 5 minutes</span>
+            <button type="button" id="btnResendPhone" class="btn-link">Resend SMS OTP</button>
+          </div>
+        </div>
+
+        <button type="button" id="btnBackStep1" class="btn-link" style="align-self: center; margin-top: 4px;">
+          ← Edit registration details
+        </button>
+      </div>
+
+      <div class="auth-footer">
+        Already registered? <a class="auth-link" href="/login">Sign in</a>
+      </div>
+
+      <div class="security-note">
+        <span>🔐</span>
+        <span>Dual verification required • Codes expire in 5 minutes</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/radar-bg.js"></script>
+  <script src="/auth.js"></script>
+  <script>
+    (function () {
+      const { apiJson, showAlert, setButtonLoading, bindPasswordToggles, bindPasswordStrength, startCountdown } =
+        window.TrackFlareAuth;
+      bindPasswordToggles();
+      bindPasswordStrength("password", "strengthFill");
+
+      let challengeId = null;
+      let emailTimer = null;
+      let phoneTimer = null;
+
+      const alertBox = document.getElementById("alertBox");
+      const registerForm = document.getElementById("registerForm");
+      const otpStep = document.getElementById("otpStep");
+      const btnStartReg = document.getElementById("btnStartReg");
+      const dot1 = document.getElementById("dot1");
+      const dot2 = document.getElementById("dot2");
+      const pageTitle = document.getElementById("pageTitle");
+      const pageSubtitle = document.getElementById("pageSubtitle");
+
+      const emailPanel = document.getElementById("emailPanel");
+      const phonePanel = document.getElementById("phonePanel");
+      const emailPill = document.getElementById("emailPill");
+      const phonePill = document.getElementById("phonePill");
+      const emailOtp = document.getElementById("emailOtp");
+      const phoneOtp = document.getElementById("phoneOtp");
+      const btnVerifyEmail = document.getElementById("btnVerifyEmail");
+      const btnVerifyPhone = document.getElementById("btnVerifyPhone");
+      const btnResendEmail = document.getElementById("btnResendEmail");
+      const btnResendPhone = document.getElementById("btnResendPhone");
+
+      registerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showAlert(alertBox, "");
+
+        const payload = {
+          fullName: document.getElementById("fullName").value.trim(),
+          phone: document.getElementById("phone").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value,
+          confirmPassword: document.getElementById("confirmPassword").value
+        };
+
+        setButtonLoading(btnStartReg, true, "Sending OTPs...");
+        try {
+          const { ok, data } = await apiJson("/api/auth/register", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Registration failed.", "error");
+            setButtonLoading(btnStartReg, false);
+            return;
+          }
+
+          challengeId = data.challengeId;
+          document.getElementById("emailDest").textContent = `Code sent to ${data.emailMasked}`;
+          document.getElementById("phoneDest").textContent = `Code sent to ${data.phoneMasked}`;
+
+          registerForm.style.display = "none";
+          otpStep.style.display = "flex";
+          dot1.className = "step-dot done";
+          dot2.className = "step-dot active";
+          pageTitle.textContent = "Verify Your Identity";
+          pageSubtitle.textContent = "Enter both verification codes to activate your passenger account.";
+
+          showAlert(alertBox, data.message, "success");
+          const cooldown = data.resendCooldownSeconds || 60;
+          if (emailTimer) clearInterval(emailTimer);
+          if (phoneTimer) clearInterval(phoneTimer);
+          emailTimer = startCountdown(btnResendEmail, cooldown, "Resend Email OTP");
+          phoneTimer = startCountdown(btnResendPhone, cooldown, "Resend SMS OTP");
+        } catch {
+          showAlert(alertBox, "Network error. Please try again.", "error");
+        } finally {
+          setButtonLoading(btnStartReg, false);
+        }
+      });
+
+      function markVerified(channel) {
+        if (channel === "email") {
+          emailPanel.classList.add("verified");
+          emailPill.className = "otp-pill done";
+          emailPill.textContent = "Verified ✓";
+          emailOtp.disabled = true;
+          btnVerifyEmail.disabled = true;
+          btnResendEmail.disabled = true;
+          if (emailTimer) clearInterval(emailTimer);
+        } else {
+          phonePanel.classList.add("verified");
+          phonePill.className = "otp-pill done";
+          phonePill.textContent = "Verified ✓";
+          phoneOtp.disabled = true;
+          btnVerifyPhone.disabled = true;
+          btnResendPhone.disabled = true;
+          if (phoneTimer) clearInterval(phoneTimer);
+        }
+      }
+
+      async function verifyChannel(channel) {
+        showAlert(alertBox, "");
+        const otpVal = (channel === "email" ? emailOtp.value : phoneOtp.value).trim();
+        const btn = channel === "email" ? btnVerifyEmail : btnVerifyPhone;
+        const endpoint =
+          channel === "email" ? "/api/auth/register/verify-email" : "/api/auth/register/verify-phone";
+
+        btn.disabled = true;
+        try {
+          const { ok, data } = await apiJson(endpoint, {
+            method: "POST",
+            body: JSON.stringify({ challengeId, otp: otpVal })
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Invalid verification code.", "error");
+            btn.disabled = false;
+            return;
+          }
+
+          if (data.emailVerified) markVerified("email");
+          if (data.phoneVerified) markVerified("sms");
+
+          showAlert(alertBox, data.message || "Verified!", "success");
+
+          if (data.completed) {
+            dot2.className = "step-dot done";
+            setTimeout(() => {
+              window.location.href = data.redirectTo || "/track.html";
+            }, 600);
+          }
+        } catch {
+          showAlert(alertBox, "Network error while verifying code.", "error");
+          btn.disabled = false;
+        }
+      }
+
+      async function resendChannel(channel) {
+        showAlert(alertBox, "");
+        const btn = channel === "email" ? btnResendEmail : btnResendPhone;
+        btn.disabled = true;
+        try {
+          const { ok, data } = await apiJson("/api/auth/register/resend", {
+            method: "POST",
+            body: JSON.stringify({ challengeId, channel })
+          });
+          if (!ok) {
+            showAlert(alertBox, data.error || "Could not resend OTP.", "error");
+            if (data.retryAfterSeconds) {
+              startCountdown(btn, data.retryAfterSeconds, channel === "email" ? "Resend Email OTP" : "Resend SMS OTP");
+            } else {
+              btn.disabled = false;
+            }
+            return;
+          }
+          showAlert(alertBox, data.message, "success");
+          const timer = startCountdown(
+            btn,
+            data.resendCooldownSeconds || 60,
+            channel === "email" ? "Resend Email OTP" : "Resend SMS OTP"
+          );
+          if (channel === "email") emailTimer = timer;
+          else phoneTimer = timer;
+        } catch {
+          showAlert(alertBox, "Network error while resending OTP.", "error");
+          btn.disabled = false;
+        }
+      }
+
+      btnVerifyEmail.addEventListener("click", () => verifyChannel("email"));
+      btnVerifyPhone.addEventListener("click", () => verifyChannel("sms"));
+      btnResendEmail.addEventListener("click", () => resendChannel("email"));
+      btnResendPhone.addEventListener("click", () => resendChannel("sms"));
+
+      document.getElementById("btnBackStep1").addEventListener("click", () => {
+        otpStep.style.display = "none";
+        registerForm.style.display = "flex";
+        dot1.className = "step-dot active";
+        dot2.className = "step-dot";
+        pageTitle.textContent = "Create Your Account";
+        pageSubtitle.textContent = "Both your email address and phone number will be verified before activation.";
+        showAlert(alertBox, "");
+      });
+    })();
+  </script>
+</body>
+</html>

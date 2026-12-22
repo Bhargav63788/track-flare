@@ -1,0 +1,62 @@
+# ============================================================
+# Local Development Secrets Template (.dev.vars.example)
+# Copy this file to `.dev.vars` (gitignored) and fill in real values.
+# For production, set secrets with:
+#   npx wrangler secret put <SECRET_NAME>
+# NEVER commit real secrets or hardcode them in source code.
+# ============================================================
+
+# Optional server-side pepper mixed into OTP/token hashes (recommended: 32+ random hex chars)
+AUTH_SECRET=
+
+# Optional API key for headless GPS device POST /update-location
+GPS_API_KEY=
+
+# Optional one-time bootstrap secret for creating the first Admin account via
+# POST /api/auth/bootstrap-admin (remove or unset after creating your admin!).
+ADMIN_BOOTSTRAP_SECRET=
+
+# ------------------------------------------------------------
+# Email OTP Provider (choose ONE: resend | sendgrid | mailgun | brevo | custom)
+# ------------------------------------------------------------
+EMAIL_PROVIDER=resend
+EMAIL_FROM=noreply@yourdomain.com
+
+# If EMAIL_PROVIDER=resend
+RESEND_API_KEY=
+
+# If EMAIL_PROVIDER=sendgrid
+SENDGRID_API_KEY=
+
+# If EMAIL_PROVIDER=mailgun
+MAILGUN_API_KEY=
+MAILGUN_DOMAIN=
+
+# If EMAIL_PROVIDER=brevo
+BREVO_API_KEY=
+
+# If EMAIL_PROVIDER=custom (POST JSON { to, from, subject, text, html })
+EMAIL_API_URL=
+EMAIL_API_KEY=
+
+# ------------------------------------------------------------
+# SMS OTP Provider (choose ONE: twilio | msg91 | fast2sms | custom)
+# ------------------------------------------------------------
+SMS_PROVIDER=twilio
+
+# If SMS_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+
+# If SMS_PROVIDER=msg91
+MSG91_AUTH_KEY=
+MSG91_TEMPLATE_ID=
+
+# If SMS_PROVIDER=fast2sms
+FAST2SMS_API_KEY=
+
+# If SMS_PROVIDER=custom (POST JSON { to, from, message })
+SMS_API_URL=
+SMS_API_KEY=
+SMS_FROM=
