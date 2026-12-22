@@ -1,0 +1,6 @@
+node_modules/
+.venv/
+.env
+.dev.vars
+.wrangler/
+*.log

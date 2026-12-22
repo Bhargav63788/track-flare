@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Conductor Dashboard - GPS Bus Tracker</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f8;
+      color: #202124;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 480px;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    p.subtitle {
+      font-size: 13px;
+      color: #5f6368;
+      text-align: center;
+      margin-top: -8px;
+    }
+
+    /* Route Selection Section */
+    .route-selection-box {
+      background: #f8fafd;
+      border: 1.5px solid #d2e3fc;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .route-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #174ea6;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .route-dropdown {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #1a73e8;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #ffffff;
+      color: #202124;
+      outline: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .route-dropdown:focus {
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.2);
+    }
+
+    .route-meta-info {
+      font-size: 12px;
+      color: #5f6368;
+      display: flex;
+      justify-content: space-between;
+      padding-top: 4px;
+    }
+
+    /* Conductor Map */
+    #conductorMap {
+      height: 220px;
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid #dadce0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .status-bar {
+      background: #fef7e0;
+      border-radius: 30px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #b06000;
+      text-align: center;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .status-bar.transmitting {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    .status-bar.error {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+
+    /* Start / Stop Control Buttons */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-action {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px 12px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .btn-action:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .btn-start {
+      background: #188038;
+      box-shadow: 0 4px 12px rgba(24, 128, 56, 0.3);
+    }
+
+    .btn-start:hover:not(:disabled) {
+      background: #137333;
+      transform: translateY(-2px);
+    }
+
+    .btn-stop {
+      background: #d93025;
+      box-shadow: 0 4px 12px rgba(217, 48, 37, 0.3);
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: #c5221f;
+      transform: translateY(-2px);
+    }
+
+    /* Metrics Box */
+    .metrics-box {
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .metric-name {
+      color: #5f6368;
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #202124;
+    }
+
+    .tip-box {
+      background: #e8f0fe;
+      border-left: 4px solid #1a73e8;
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #1a73e8;
+      line-height: 1.4;
+    }
+
+    .link-tracker {
+      display: block;
+      text-align: center;
+      margin-top: 4px;
+      color: #1a73e8;
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    .link-tracker:hover {
+      text-decoration: underline;
+    }
+  </style>
+
+  <!-- Leaflet JS & Real-Time WebSocket Client -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/realtime.js"></script>
+</head>
+<body>
+
+<div class="card">
+  <h1><span>🚌</span> Conductor Dashboard</h1>
+  <p class="subtitle">Broadcast live mobile GPS strictly inside assigned route corridor</p>
+
+  <!-- Route & Bus Selection (Mandatory for Route-Restricted Tracking) -->
+  <div class="route-selection-box">
+    <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px;">
+      <div>
+        <label class="route-label" for="busSelect">
+          <span>🚌</span> <span>Choose Bus:</span>
+        </label>
+        <select id="busSelect" class="route-dropdown" style="margin-top: 4px;">
+          <option value="BUS-01">BUS-01</option>
+          <option value="BUS-02">BUS-02</option>
+          <option value="BUS-03">BUS-03</option>
+        </select>
+      </div>
+      <div>
+        <label class="route-label" for="routeSelect">
+          <span>🛣️</span> <span>Assigned Route:</span>
+        </label>
+        <select id="routeSelect" class="route-dropdown" style="margin-top: 4px;">
+          <option value="">Loading saved routes...</option>
+        </select>
+      </div>
+    </div>
+    <div id="routeMetaInfo" class="route-meta-info" style="display: none;">
+      <span id="metaDistance">-- km</span>
+      <span id="metaDuration">-- min</span>
+      <span id="metaStops">-- stops</span>
+    </div>
+  </div>
+
+  <!-- Interactive Conductor Map -->
+  <div id="conductorMap"></div>
+
+  <!-- Live Status Bar -->
+  <div class="status-bar" id="statusBar">
+    <span>⚪</span> <span id="statusText">Tracking Stopped</span>
+  </div>
+
+  <!-- Start Tracking and Stop Tracking Controls -->
+  <div class="controls-grid">
+    <button class="btn-action btn-start" id="btnStartTracking">
+      <span>▶️</span> <span>Start Tracking</span>
+    </button>
+    <button class="btn-action btn-stop" id="btnStopTracking" disabled>
+      <span>⏹️</span> <span>Stop Tracking</span>
+    </button>
+  </div>
+
+  <!-- Live Telemetry Stats -->
+  <div class="metrics-box">
+    <div class="metric-row">
+      <span class="metric-name">Selected Route:</span>
+      <span class="metric-val" id="routeDisplay" style="color: #1a73e8;">--</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Route Corridor Tolerance:</span>
+      <span class="metric-val" id="toleranceDisplay" style="color: #137333;">100 m</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Distance to Route:</span>
+      <span class="metric-val" id="routeDistDisplay">--</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Publishing State:</span>
+      <span class="metric-val" id="publishingDisplay" style="color: #5f6368;">Standby</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">GPS Coordinates:</span>
+      <span class="metric-val" id="coordsDisplay">-- , --</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">GPS Accuracy:</span>
+      <span class="metric-val" id="accuracyDisplay">--</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Speed:</span>
+      <span class="metric-val" id="speedDisplay">--</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Packets Sent:</span>
+      <span class="metric-val" id="packetsDisplay">0</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Active Session:</span>
+      <span class="metric-val" id="sessionDisplay">None</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Server Stream:</span>
+      <span class="metric-val" id="connDisplay" style="color: #188038;">Connecting...</span>
+    </div>
+  </div>
+
+  <div class="tip-box" id="tipBox">
+    💡 <strong>Route-Restricted Tracking:</strong> GPS tracking will only begin and publish if you are within the 100m corridor of your assigned route. If you move off-route, publishing pauses immediately.
+  </div>
+
+  <a href="/route-editor.html" target="_blank" class="link-tracker" style="color: #188038; font-weight: 700;">
+    🛣️ Visual Route Planner &amp; Stops Drawer
+  </a>
+</div>
+
+<script>
+  // ----------------------------------------------------
+  // Conductor State
+  // ----------------------------------------------------
+  let watchId = null;
+  let transmissionTimer = null;
+  let heartbeatTimer = null;
+  let wakeLock = null;
+  let isTracking = false;
+  let packetsCount = 0;
+  let currentSessionId = null;
+  let latestFix = null;
+  let lastSentTimestamp = 0;
+
+  // Saved Routes State
+  let savedRoutes = [];
+  let selectedRoute = null;
+  let selectedBusId = "BUS-01";
+  const ROUTE_TOLERANCE_METERS = 100;
+
+  // Leaflet Map & Layer References
+  let map = null;
+  let routePolylineLayer = null;
+  let routeCorridorLayer = null;
+  let conductorMarker = null;
+  let stopsLayerGroup = null;
+
+  // DOM Elements
+  const busSelect = document.getElementById("busSelect");
+  const routeSelect = document.getElementById("routeSelect");
+  const routeMetaInfo = document.getElementById("routeMetaInfo");
+  const metaDistance = document.getElementById("metaDistance");
+  const metaDuration = document.getElementById("metaDuration");
+  const metaStops = document.getElementById("metaStops");
+
+  busSelect.addEventListener("change", (e) => {
+    selectedBusId = e.target.value;
+  });
+
+  const btnStartTracking = document.getElementById("btnStartTracking");
+  const btnStopTracking = document.getElementById("btnStopTracking");
+  const statusBar = document.getElementById("statusBar");
+  const statusText = document.getElementById("statusText");
+  const coordsDisplay = document.getElementById("coordsDisplay");
+  const accuracyDisplay = document.getElementById("accuracyDisplay");
+  const speedDisplay = document.getElementById("speedDisplay");
+  const packetsDisplay = document.getElementById("packetsDisplay");
+  const sessionDisplay = document.getElementById("sessionDisplay");
+  const connDisplay = document.getElementById("connDisplay");
+  const routeDisplay = document.getElementById("routeDisplay");
+  const toleranceDisplay = document.getElementById("toleranceDisplay");
+  const routeDistDisplay = document.getElementById("routeDistDisplay");
+  const publishingDisplay = document.getElementById("publishingDisplay");
+  const tipBox = document.getElementById("tipBox");
+
+  // ----------------------------------------------------
+  // Leaflet Map Initialization
+  // ----------------------------------------------------
+  function initConductorMap() {
+    map = L.map("conductorMap", {
+      center: [13.4, 74.7], // Default Karnataka coast region
+      zoom: 10,
+      zoomControl: false,
+      attributionControl: false
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19
+    }).addTo(map);
+
+    stopsLayerGroup = L.layerGroup().addTo(map);
+  }
+
+  // ----------------------------------------------------
+  // Geodesic Math: Distance from GPS Point to Route
+  // ----------------------------------------------------
+  function toRad(deg) {
+    return (deg * Math.PI) / 180;
+  }
+
+  function distancePointToSegmentM(pLat, pLng, aLat, aLng, bLat, bLng) {
+    const R = 6371000;
+    const midLat = toRad((aLat + bLat) / 2);
+    const cosMid = Math.cos(midLat);
+
+    const dx = toRad(bLng - aLng) * cosMid * R;
+    const dy = toRad(bLat - aLat) * R;
+
+    const px = toRad(pLng - aLng) * cosMid * R;
+    const py = toRad(pLat - aLat) * R;
+
+    const segLenSq = dx * dx + dy * dy;
+    if (segLenSq < 1e-6) {
+      return Math.hypot(px, py);
+    }
+
+    let t = (px * dx + py * dy) / segLenSq;
+    t = Math.max(0, Math.min(1, t));
+
+    const projX = t * dx;
+    const projY = t * dy;
+
+    return Math.hypot(px - projX, py - projY);
+  }
+
+  function getDistanceToRouteMeters(lat, lng, geometry) {
+    if (!geometry || geometry.length < 2) return Infinity;
+    let minDist = Infinity;
+    for (let i = 0; i < geometry.length - 1; i++) {
+      const d = distancePointToSegmentM(
+        lat,
+        lng,
+        geometry[i][0],
+        geometry[i][1],
+        geometry[i + 1][0],
+        geometry[i + 1][1]
+      );
+      if (d < minDist) minDist = d;
+    }
+    return minDist;
+  }
+
+  // ----------------------------------------------------
+  // Load and Render Saved Routes
+  // ----------------------------------------------------
+  async function loadSavedRoutes() {
+    try {
+      const res = await fetch("/api/routes");
+      if (!res.ok) throw new Error("Could not fetch routes");
+      savedRoutes = await res.json();
+
+      routeSelect.innerHTML = `<option value="">-- Choose Assigned Bus Route --</option>`;
+
+      if (savedRoutes.length === 0) {
+        routeSelect.innerHTML = `<option value="">No routes found. Draw one in Route Planner!</option>`;
+        return;
+      }
+
+      let activeRouteObj = null;
+
+      savedRoutes.forEach((r) => {
+        const opt = document.createElement("option");
+        opt.value = r.id;
+        opt.textContent = `${r.name} (${Number(r.distanceKm || 0).toFixed(1)} km)`;
+        if (r.isActive) {
+          opt.selected = true;
+          activeRouteObj = r;
+        }
+        routeSelect.appendChild(opt);
+      });
+
+      // Default to active route, or first route if none active
+      if (!activeRouteObj && savedRoutes.length > 0) {
+        activeRouteObj = savedRoutes[0];
+        routeSelect.value = activeRouteObj.id;
+      }
+
+      if (activeRouteObj) {
+        onRouteSelected(activeRouteObj.id);
+      }
+    } catch (err) {
+      console.warn("Error loading routes:", err);
+      routeSelect.innerHTML = `<option value="">Error loading routes (${err.message})</option>`;
+    }
+  }
+
+  function onRouteSelected(routeId) {
+    const route = savedRoutes.find((r) => r.id === routeId);
+    if (!route) {
+      selectedRoute = null;
+      routeDisplay.textContent = "None";
+      routeMetaInfo.style.display = "none";
+      if (routePolylineLayer) map.removeLayer(routePolylineLayer);
+      if (routeCorridorLayer) map.removeLayer(routeCorridorLayer);
+      return;
+    }
+
+    selectedRoute = route;
+    routeDisplay.textContent = route.name;
+    routeMetaInfo.style.display = "flex";
+    metaDistance.textContent = `${Number(route.distanceKm || 0).toFixed(1)} km`;
+    metaDuration.textContent = `${route.durationMin || 0} min`;
+    metaStops.textContent = `${(route.stops || []).length} stops`;
+
+    // Render route on conductor map
+    if (routePolylineLayer) map.removeLayer(routePolylineLayer);
+    if (routeCorridorLayer) map.removeLayer(routeCorridorLayer);
+    stopsLayerGroup.clearLayers();
+
+    if (route.geometry && route.geometry.length > 0) {
+      // 1. Draw corridor tolerance buffer (visual representation of 100m corridor)
+      routeCorridorLayer = L.polyline(route.geometry, {
+        color: "#4285f4",
+        weight: 18,
+        opacity: 0.22,
+        lineCap: "round",
+        lineJoin: "round"
+      }).addTo(map);
+
+      // 2. Draw solid route polyline
+      routePolylineLayer = L.polyline(route.geometry, {
+        color: "#1a73e8",
+        weight: 4,
+        opacity: 0.95,
+        lineCap: "round",
+        lineJoin: "round"
+      }).addTo(map);
+
+      // 3. Draw stops
+      (route.stops || []).forEach((s) => {
+        L.marker([s.lat, s.lng], {
+          icon: L.divIcon({
+            className: "stop-icon",
+            html: `<div style="background: #f9ab00; border: 2px solid #fff; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #202124;">🚏</div>`,
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+          })
+        }).bindPopup(`<b>${s.name}</b>`).addTo(stopsLayerGroup);
+      });
+
+      // Fit map to route
+      map.fitBounds(routePolylineLayer.getBounds(), { padding: [25, 25] });
+    }
+  }
+
+  routeSelect.addEventListener("change", (e) => {
+    onRouteSelected(e.target.value);
+  });
+
+  // ----------------------------------------------------
+  // Conductor Position Marker Styling
+  // ----------------------------------------------------
+  function updateConductorMarker(lat, lng, isWithin) {
+    const pinColor = isWithin ? "#188038" : "#d93025";
+    const haloColor = isWithin ? "rgba(24, 128, 56, 0.25)" : "rgba(217, 48, 37, 0.25)";
+
+    const iconHtml = `
+      <div style="position: relative; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+        <div style="position: absolute; width: 30px; height: 30px; border-radius: 50%; background: ${haloColor};"></div>
+        <div style="width: 20px; height: 20px; border-radius: 50%; background: ${pinColor}; border: 3px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.35);"></div>
+      </div>
+    `;
+
+    const customIcon = L.divIcon({
+      className: "conductor-pin",
+      html: iconHtml,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+
+    if (!conductorMarker) {
+      conductorMarker = L.marker([lat, lng], { icon: customIcon, zIndexOffset: 1000 }).addTo(map);
+    } else {
+      conductorMarker.setLatLng([lat, lng]);
+      conductorMarker.setIcon(customIcon);
+    }
+  }
+
+  // ----------------------------------------------------
+  // Real-Time Socket.IO Stream & Server Feedback
+  // ----------------------------------------------------
+  let socket = null;
+  try {
+    if (typeof io !== "undefined") {
+      socket = io({ transports: ["websocket", "polling"], timeout: 10000 });
+      socket.on("connect", () => {
+        connDisplay.textContent = "Connected (Real-Time Socket)";
+        connDisplay.style.color = "#188038";
+      });
+      socket.on("state_init", (data) => {
+        if (data && data.activeRoute) {
+          if (!selectedRoute) onRouteSelected(data.activeRoute.id);
+        }
+      });
+      socket.on("route_activated", (route) => {
+        if (route && (!selectedRoute || selectedRoute.id === route.id)) {
+          onRouteSelected(route.id);
+        }
+      });
+
+      // Receive real-time server match confirmations
+      socket.on("location_update", (data) => {
+        if (isTracking && data.busId === selectedBusId) {
+          handleServerLocationAck(data);
+        }
+      });
+      socket.on("bus_off_route", (data) => {
+        if (isTracking && data.busId === selectedBusId) {
+          handleServerOffRouteAck(data);
+        }
+      });
+
+      socket.on("disconnect", () => {
+        connDisplay.textContent = "Disconnected (Reconnecting...)";
+        connDisplay.style.color = "#d93025";
+      });
+      socket.on("connect_error", () => {
+        connDisplay.textContent = "Polling Fallback";
+        connDisplay.style.color = "#b06000";
+      });
+    } else {
+      connDisplay.textContent = "HTTP REST Mode";
+      connDisplay.style.color = "#1a73e8";
+    }
+  } catch (err) {
+    connDisplay.textContent = "HTTP REST Mode";
+  }
+
+  function handleServerLocationAck(data) {
+    const distMeters = typeof data.distanceToRouteMeters === "number" ? Math.round(data.distanceToRouteMeters) : 0;
+    routeDistDisplay.textContent = `${distMeters} m`;
+    statusBar.className = "status-bar transmitting";
+    statusText.textContent = `🟢 ON ROUTE: Road-Matched Live GPS (${distMeters}m)`;
+    publishingDisplay.textContent = "LIVE (Broadcasting to Passengers)";
+    publishingDisplay.style.color = "#188038";
+    if (typeof data.lat === "number" && typeof data.lng === "number") {
+      updateConductorMarker(data.lat, data.lng, true);
+    }
+    tipBox.innerHTML = `✅ <strong>Live Road-Matched Tracking:</strong> Your bus is precisely aligned with <strong>${selectedRoute.name}</strong> (${distMeters}m from centerline). Movement broadcasts smoothly to passengers in real time.`;
+  }
+
+  function handleServerOffRouteAck(data) {
+    const distMeters = typeof data.distanceToRouteMeters === "number" ? Math.round(data.distanceToRouteMeters) : "> 100";
+    routeDistDisplay.textContent = `${distMeters} m`;
+    statusBar.className = "status-bar error";
+    statusText.textContent = "⚠️ OFF ROUTE: Location publishing paused";
+    publishingDisplay.textContent = "PAUSED (Off Route - Location Hidden)";
+    publishingDisplay.style.color = "#d93025";
+    if (latestFix) {
+      updateConductorMarker(latestFix.lat, latestFix.lng, false);
+    }
+    tipBox.innerHTML = `⚠️ <strong>Off-Route Warning:</strong> You are currently <strong>${distMeters}m</strong> away from ${selectedRoute.name}. Move back into the route corridor to resume broadcasting to passengers.`;
+  }
+
+  // ----------------------------------------------------
+  // Wake Lock for Mobile Screen
+  // ----------------------------------------------------
+  async function acquireWakeLock() {
+    try {
+      if ("wakeLock" in navigator) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+        });
+      }
+    } catch (e) {
+      console.warn("Wake lock not supported or denied:", e);
+    }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      wakeLock.release().catch(() => {});
+      wakeLock = null;
+    }
+  }
+
+  // ----------------------------------------------------
+  // Continuous Location Transmission & Route Validation
+  // ----------------------------------------------------
+  let isSendingHttp = false;
+  let lastTransmitTime = 0;
+  let lastTransmittedLat = 0;
+  let lastTransmittedLng = 0;
+
+  async function transmitLocation(payload) {
+    if (!payload || typeof payload.lat !== "number" || typeof payload.lng !== "number") {
+      return;
+    }
+
+    if (selectedRoute) {
+      payload.routeId = selectedRoute.id;
+    }
+
+    lastTransmitTime = Date.now();
+    lastTransmittedLat = payload.lat;
+    lastTransmittedLng = payload.lng;
+
+    packetsCount++;
+    packetsDisplay.textContent = packetsCount;
+
+    coordsDisplay.textContent = payload.lat.toFixed(5) + ", " + payload.lng.toFixed(5);
+    accuracyDisplay.textContent = (payload.accuracy ? "±" + Math.round(payload.accuracy) : "--") + " m";
+    speedDisplay.textContent = (payload.speed ? Math.round(payload.speed) : 0) + " km/h";
+
+    // Fast path: Persistent real-time Socket.IO connection (sub-50ms latency)
+    if (socket && socket.connected) {
+      socket.emit("conductor_location_update", payload);
+      return;
+    }
+
+    // Fallback path: HTTP POST if socket is reconnecting
+    if (isSendingHttp) return;
+    isSendingHttp = true;
+
+    try {
+      const res = await fetch("/update-location", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+
+      if (data.sessionId) {
+        currentSessionId = data.sessionId;
+        sessionDisplay.textContent = currentSessionId.slice(-8);
+      }
+
+      if (data.isOffRoute) {
+        handleServerOffRouteAck(data);
+      } else {
+        handleServerLocationAck(data);
+      }
+    } catch (err) {
+      statusBar.className = "status-bar error";
+      statusText.textContent = "⚠️ Upload error: " + err.message;
+    } finally {
+      isSendingHttp = false;
+    }
+  }
+
+  function onLocationSuccess(pos) {
+    const coords = pos.coords;
+    const speedKmH = coords.speed !== null && !isNaN(coords.speed) && coords.speed >= 0
+      ? Math.round(coords.speed * 3.6)
+      : null;
+    const headingDeg = coords.heading !== null && !isNaN(coords.heading)
+      ? Math.round(coords.heading)
+      : null;
+
+    latestFix = {
+      lat: coords.latitude,
+      lng: coords.longitude,
+      accuracy: coords.accuracy,
+      speed: speedKmH,
+      heading: headingDeg,
+      busId: selectedBusId,
+      routeId: selectedRoute ? selectedRoute.id : null,
+      source: "conductor_mobile",
+      sessionId: currentSessionId,
+      timestamp: pos.timestamp || Date.now()
+    };
+
+    // Calculate local distance to route for instant UI feedback
+    if (selectedRoute && selectedRoute.geometry) {
+      const localDist = Math.round(getDistanceToRouteMeters(coords.latitude, coords.longitude, selectedRoute.geometry));
+      routeDistDisplay.textContent = `${localDist} m`;
+      updateConductorMarker(coords.latitude, coords.longitude, localDist <= ROUTE_TOLERANCE_METERS);
+    }
+
+    // Continuous Real-Time Streaming:
+    // If tracking is active, send immediately when new GPS position is available
+    // without waiting for a fixed interval timer!
+    if (isTracking) {
+      const now = Date.now();
+      const elapsed = now - lastTransmitTime;
+      const movedMeters = (lastTransmittedLat !== 0)
+        ? Math.hypot((coords.latitude - lastTransmittedLat) * 111000, (coords.longitude - lastTransmittedLng) * 108000)
+        : 999;
+
+      if (elapsed >= 500 || movedMeters >= 1.5) {
+        transmitLocation(latestFix);
+      }
+    }
+  }
+
+  function onLocationError(err) {
+    statusBar.className = "status-bar error";
+    if (err.code === 1) {
+      statusText.textContent = "❌ Permission Denied: Allow GPS in browser";
+      tipBox.innerHTML = "⚠️ <strong>GPS Permission Blocked:</strong> Click the lock/tune icon near your browser address bar and enable <strong>Location</strong>.";
+    } else if (err.code === 2) {
+      statusText.textContent = "❌ Position Unavailable: Check phone location switch";
+    } else if (err.code === 3) {
+      statusText.textContent = "⏳ Searching for GPS satellite signal...";
+    } else {
+      statusText.textContent = "⚠️ GPS Error: " + err.message;
+    }
+  }
+
+  // ----------------------------------------------------
+  // Start Tracking (With Strict Route Verification)
+  // ----------------------------------------------------
+  async function startTracking() {
+    if (!selectedRoute) {
+      alert("⚠️ Please select an assigned bus route from the dropdown first.");
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser");
+      return;
+    }
+
+    btnStartTracking.disabled = true;
+    statusBar.className = "status-bar";
+    statusText.textContent = "🔍 Verifying your location on assigned route...";
+
+    // 1. Get current GPS position to verify if conductor is inside route
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const acc = pos.coords.accuracy;
+
+        // Perform instant client-side distance check
+        const distMeters = Math.round(getDistanceToRouteMeters(lat, lng, selectedRoute.geometry));
+        routeDistDisplay.textContent = `${distMeters} m`;
+        coordsDisplay.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        accuracyDisplay.textContent = `±${Math.round(acc)} m`;
+
+        updateConductorMarker(lat, lng, distMeters <= ROUTE_TOLERANCE_METERS);
+        map.setView([lat, lng], 15);
+
+        // 2. Request backend verification & session creation
+        try {
+          const res = await fetch("/start-session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              busId: selectedBusId,
+              routeId: selectedRoute.id,
+              lat,
+              lng,
+              accuracy: acc
+            })
+          });
+
+          const data = await res.json();
+
+          // If conductor is OUTSIDE the route, BLOCK tracking start!
+          if (!res.ok || data.error) {
+            btnStartTracking.disabled = false;
+            btnStopTracking.disabled = true;
+            statusBar.className = "status-bar error";
+            statusText.textContent = "❌ You are outside the selected bus route. Move to the route to start tracking.";
+            publishingDisplay.textContent = "BLOCKED (Outside Route)";
+            publishingDisplay.style.color = "#d93025";
+
+            tipBox.innerHTML = `⚠️ <strong>Outside Selected Route:</strong> You are currently <strong>${data.distanceMeters || distMeters}m</strong> away from <strong>${selectedRoute.name}</strong>. Maximum permitted tolerance is ${ROUTE_TOLERANCE_METERS}m.<br><br>Please move to the route corridor before pressing <strong>Start Tracking</strong>.`;
+            return;
+          }
+
+          // Conductor is ON-ROUTE: Start live tracking!
+          isTracking = true;
+          currentSessionId = data.sessionId;
+          sessionDisplay.textContent = currentSessionId.slice(-8);
+
+          btnStopTracking.disabled = false;
+          routeSelect.disabled = true; // Lock route dropdown while tracking
+          busSelect.disabled = true; // Lock bus dropdown while tracking
+          statusBar.className = "status-bar transmitting";
+          statusText.textContent = `🟢 ON ROUTE: Live GPS (${selectedBusId}) broadcasting to passengers`;
+          publishingDisplay.textContent = "LIVE (Broadcasting to Passengers)";
+          publishingDisplay.style.color = "#188038";
+
+          acquireWakeLock();
+
+          // Start continuous high-frequency GPS tracking
+          watchId = navigator.geolocation.watchPosition(
+            onLocationSuccess,
+            onLocationError,
+            {
+              enableHighAccuracy: true,
+              maximumAge: 0,
+              timeout: 10000
+            }
+          );
+
+          // Transmit initial position immediately
+          onLocationSuccess(pos);
+
+          // Fallback heartbeat timer: only pings every 2s if phone is resting/stopped
+          if (transmissionTimer) clearInterval(transmissionTimer);
+          transmissionTimer = setInterval(() => {
+            if (isTracking && latestFix) {
+              const now = Date.now();
+              if (now - lastTransmitTime >= 1800) {
+                transmitLocation(latestFix);
+              }
+            }
+          }, 1000);
+
+          // Watchdog timer
+          if (heartbeatTimer) clearInterval(heartbeatTimer);
+          heartbeatTimer = setInterval(() => {
+            if (isTracking) {
+              navigator.geolocation.getCurrentPosition(
+                onLocationSuccess,
+                () => {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+              );
+            }
+          }, 10000);
+
+        } catch (err) {
+          btnStartTracking.disabled = false;
+          statusBar.className = "status-bar error";
+          statusText.textContent = "⚠️ Server connection error: " + err.message;
+        }
+      },
+      (err) => {
+        btnStartTracking.disabled = false;
+        onLocationError(err);
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  }
+
+  // ----------------------------------------------------
+  // Stop Tracking
+  // ----------------------------------------------------
+  async function stopTracking() {
+    isTracking = false;
+
+    if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+    if (transmissionTimer) {
+      clearInterval(transmissionTimer);
+      transmissionTimer = null;
+    }
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+
+    releaseWakeLock();
+
+    btnStartTracking.disabled = false;
+    btnStopTracking.disabled = true;
+    routeSelect.disabled = false; // Re-enable route switching
+    busSelect.disabled = false; // Re-enable bus switching
+    statusBar.className = "status-bar";
+    statusText.textContent = "⚪ Tracking Stopped";
+    publishingDisplay.textContent = "Stopped";
+    publishingDisplay.style.color = "#5f6368";
+
+    try {
+      await fetch("/stop-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ busId: selectedBusId })
+      });
+    } catch (e) {
+      console.warn("Could not stop session on server:", e);
+    }
+  }
+
+  btnStartTracking.addEventListener("click", startTracking);
+  btnStopTracking.addEventListener("click", stopTracking);
+
+  // Initialize Conductor Dashboard
+  initConductorMap();
+  loadSavedRoutes();
+</script>
+
+</body>
+</html>

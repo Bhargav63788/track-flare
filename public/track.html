@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Live Bus Tracker - Passenger View</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #202124;
+      background: #e8eaed;
+      overflow: hidden;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    /* Top Floating Status Bar */
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      max-width: 580px;
+      margin: 0 auto;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 30px;
+      padding: 10px 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bus-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .bus-tag {
+      background: #1a73e8;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* Bus Selector & Available Buses Styles */
+    .bus-selector-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f3f4;
+      border: 1.5px solid #dadce0;
+      border-radius: 10px;
+      padding: 3px 8px;
+      transition: all 0.2s ease;
+    }
+
+    .bus-selector-box:hover, .bus-selector-box:focus-within {
+      border-color: #1a73e8;
+      background: #e8f0fe;
+    }
+
+    .bus-select-dropdown {
+      background: transparent;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      color: #1a73e8;
+      cursor: pointer;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .bus-select-dropdown option {
+      background: #ffffff;
+      color: #202124;
+      font-weight: 600;
+      padding: 6px 10px;
+    }
+
+    .btn-available-pill {
+      background: #1a73e8;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .btn-available-pill:hover {
+      background: #1557b0;
+    }
+
+    /* Available Buses Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 16px;
+      max-width: 500px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      animation: modalFadeIn 0.2s ease-out;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid #f1f3f4;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #202124;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close-btn {
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: #5f6368;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 4px;
+      border-radius: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .modal-close-btn:hover {
+      background: #f1f3f4;
+      color: #202124;
+    }
+
+    .modal-subtitle {
+      font-size: 13px;
+      color: #5f6368;
+      padding: 12px 20px 4px;
+    }
+
+    .buses-list-wrap {
+      padding: 12px 20px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bus-list-item {
+      border: 1.5px solid #dadce0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .bus-list-item:hover {
+      border-color: #1a73e8;
+      background: #f8fafd;
+      box-shadow: 0 2px 8px rgba(26, 115, 232, 0.12);
+    }
+
+    .bus-list-item.selected {
+      border-color: #1a73e8;
+      background: #e8f0fe;
+    }
+
+    .bus-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .bus-item-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bus-item-id {
+      font-weight: 700;
+      font-size: 15px;
+      color: #202124;
+    }
+
+    .bus-item-route {
+      font-size: 12px;
+      color: #5f6368;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 270px;
+    }
+
+    .bus-item-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      text-transform: uppercase;
+    }
+
+    .bus-item-badge.live {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    .bus-item-badge.off_route {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+
+    .bus-item-badge.stopped {
+      background: #fef7e0;
+      color: #b06000;
+    }
+
+    .bus-item-badge.idle {
+      background: #f1f3f4;
+      color: #5f6368;
+    }
+
+    .btn-track-this {
+      background: #1a73e8;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s ease;
+    }
+
+    .btn-track-this:hover {
+      background: #1557b0;
+    }
+
+    .btn-track-this.active {
+      background: #137333;
+      cursor: default;
+    }
+
+    .bus-coords-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .bus-coords {
+      font-size: 13px;
+      font-weight: 600;
+      color: #3c4043;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: #f1f3f4;
+      color: #5f6368;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .status-badge.live, .status-badge.running {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    .status-badge.stopped {
+      background: #fef7e0;
+      color: #b06000;
+    }
+
+    .status-badge.offline, .status-badge.disconnected {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+
+    .status-badge.offroute {
+      background: #fce8e6;
+      color: #c5221f;
+      border: 1px solid #f5c2c7;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-badge.live .status-dot,
+    .status-badge.running .status-dot {
+      animation: pulse-dot 1.5s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0% { transform: scale(0.9); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.5; }
+      100% { transform: scale(0.9); opacity: 1; }
+    }
+
+    /* Floating Map Controls on Right (Passenger View-Only Tools) */
+    .controls-panel {
+      position: absolute;
+      right: 16px;
+      top: 80px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-ctrl {
+      background: #ffffff;
+      border: 1px solid #dadce0;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #3c4043;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      outline: none;
+      transition: all 0.2s;
+      user-select: none;
+    }
+
+    .btn-ctrl:hover {
+      background: #f8f9fa;
+      color: #1a73e8;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    }
+
+    .btn-ctrl.active {
+      background: #1a73e8;
+      color: #ffffff;
+      border-color: #1a73e8;
+    }
+
+    /* Bottom Status Card */
+    .bottom-card {
+      position: absolute;
+      bottom: 20px;
+      left: 16px;
+      right: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+
+    .bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .speed-text {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1a73e8;
+    }
+
+    .details-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #eee;
+      text-align: center;
+    }
+
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .detail-label {
+      font-size: 11px;
+      color: #5f6368;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #202124;
+    }
+
+    /* Google Maps Navigation Vehicle Marker */
+    .gmap-bus-container {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .gmap-pulse-wave {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(26, 115, 232, 0.28);
+      animation: gmap-radar 2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    }
+
+    @keyframes gmap-radar {
+      0% { transform: scale(0.6); opacity: 0.95; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    .bus-nav-compass {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      transition: transform 0.12s linear;
+    }
+
+    .gmap-nav-pointer {
+      position: absolute;
+      top: -3px;
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-bottom: 10px solid #1a73e8;
+      filter: drop-shadow(0 -1px 2px rgba(0,0,0,0.3));
+    }
+
+    .gmap-nav-disc {
+      width: 34px;
+      height: 34px;
+      background: #1a73e8;
+      border: 2.5px solid #ffffff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+
+    .gmap-bus-svg {
+      width: 19px;
+      height: 19px;
+      fill: #ffffff;
+    }
+  </style>
+
+  <!-- Real-Time WebSocket Client (Cloudflare Durable Object Bridge) -->
+  <script src="/realtime.js"></script>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Top Status -->
+<div class="top-bar">
+  <div class="bus-info">
+    <div class="bus-selector-box">
+      <span>🚌</span>
+      <select id="busSelect" class="bus-select-dropdown" title="Choose Bus to track">
+        <option value="BUS-01">BUS-01</option>
+        <option value="BUS-02">BUS-02</option>
+        <option value="BUS-03">BUS-03</option>
+      </select>
+      <button type="button" class="btn-available-pill" id="btnTopAvailableBuses" title="View all available buses">
+        All Buses
+      </button>
+    </div>
+    <div class="bus-coords-col">
+      <div class="bus-coords" id="coordsText">Connecting to live bus feed...</div>
+      <div id="routeBanner" style="font-size: 11px; color: #1a73e8; font-weight: 600; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px;"></div>
+    </div>
+  </div>
+  <div class="status-badge" id="statusBadge">
+    <span class="status-dot"></span>
+    <span id="statusLabel">CONNECTING</span>
+  </div>
+</div>
+
+<!-- Floating Action Controls (Passenger View-Only Tools) -->
+<div class="controls-panel">
+  <!-- Available Buses -->
+  <button class="btn-ctrl" id="btnAvailableBuses" title="View all available buses">
+    <span>🚌</span> <span>Available Buses</span>
+  </button>
+
+  <!-- Re-center on Bus -->
+  <button class="btn-ctrl" id="btnRecenter" title="Center map on live Bus position">
+    <span>🎯</span> <span>Center on Bus</span>
+  </button>
+
+  <!-- Satellite Toggle -->
+  <button class="btn-ctrl" id="btnSatellite" title="Toggle Satellite / Street Map">
+    <span>🛰️</span> <span id="satText">Satellite View</span>
+  </button>
+
+  <!-- Zoom In -->
+  <button class="btn-ctrl" id="btnZoomIn" style="justify-content: center;">
+    ➕ Zoom In
+  </button>
+
+  <!-- Zoom Out -->
+  <button class="btn-ctrl" id="btnZoomOut" style="justify-content: center;">
+    ➖ Zoom Out
+  </button>
+</div>
+
+<!-- Bottom Status Card -->
+<div class="bottom-card">
+  <div class="bottom-row">
+    <div>
+      <div style="font-size: 12px; color: #5f6368; font-weight: 600;">BUS SPEED</div>
+      <div class="speed-text" id="speedDisplay">0 km/h</div>
+    </div>
+    <div style="text-align: right;">
+      <div style="font-size: 12px; color: #5f6368; font-weight: 600;">STATUS</div>
+      <div style="font-size: 14px; font-weight: 700; color: #202124;" id="motionStatus">Connecting...</div>
+    </div>
+  </div>
+  <div class="details-row">
+    <div class="detail-item">
+      <span class="detail-label">Distance</span>
+      <span class="detail-value" id="distDisplay">0.00 km</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Accuracy</span>
+      <span class="detail-value" id="accDisplay">--</span>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Last GPS Ping</span>
+      <span class="detail-value" id="pingDisplay">--</span>
+    </div>
+  </div>
+</div>
+
+<!-- Available Buses Modal -->
+<div id="busesModal" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">
+        <span>🚌</span> Available Buses
+      </div>
+      <button type="button" class="modal-close-btn" id="btnCloseBusesModal" title="Close modal">&times;</button>
+    </div>
+    <div class="modal-subtitle">
+      Select an available bus to view its live GPS location and assigned route corridor.
+    </div>
+    <div id="busesListContainer" class="buses-list-wrap">
+      <!-- Generated dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+  // ----------------------------------------------------
+  // Passenger View-Only Tracker State
+  // ----------------------------------------------------
+  let map;
+  let streetLayer, satelliteLayer;
+  let isSatellite = false;
+  let autoCenter = true;
+
+  let busMarker = null;
+  let accuracyCircle = null;
+
+  // Multi-Bus Management
+  let socket = null;
+  let currentSelectedBusId = "BUS-01";
+  let availableBusesList = [];
+  const routesCache = new Map();
+
+  // Session & Polyline Management
+  let activePolyline = null;
+  let sessionCoordinates = [];
+  let currentSessionId = null;
+  let sessionStatus = "waiting"; // "running" | "stopped" | "waiting"
+
+  // Active Planned Route & Bus Stops
+  let plannedRouteLayer = null;
+  let plannedStopsLayers = [];
+  let currentActiveRoute = null;
+
+  // Marker animation state
+  let animationFrameId = null;
+  let currentMarkerPos = null;
+  let currentHeading = 0;
+  let lastReceivedTime = null;
+
+  // DOM Elements
+  const coordsText = document.getElementById("coordsText");
+  const statusBadge = document.getElementById("statusBadge");
+  const statusLabel = document.getElementById("statusLabel");
+  const speedDisplay = document.getElementById("speedDisplay");
+  const motionStatus = document.getElementById("motionStatus");
+  const distDisplay = document.getElementById("distDisplay");
+  const accDisplay = document.getElementById("accDisplay");
+  const pingDisplay = document.getElementById("pingDisplay");
+
+  const busSelect = document.getElementById("busSelect");
+  const btnTopAvailableBuses = document.getElementById("btnTopAvailableBuses");
+  const btnAvailableBuses = document.getElementById("btnAvailableBuses");
+  const busesModal = document.getElementById("busesModal");
+  const btnCloseBusesModal = document.getElementById("btnCloseBusesModal");
+  const busesListContainer = document.getElementById("busesListContainer");
+
+  const btnSatellite = document.getElementById("btnSatellite");
+  const satText = document.getElementById("satText");
+  const btnRecenter = document.getElementById("btnRecenter");
+  const btnZoomIn = document.getElementById("btnZoomIn");
+  const btnZoomOut = document.getElementById("btnZoomOut");
+
+  // ----------------------------------------------------
+  // Leaflet Map Initialization
+  // ----------------------------------------------------
+  function initMap() {
+    streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    });
+
+    satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP'
+      }
+    );
+
+    map = L.map("map", {
+      center: [13.626, 74.693], // Default centered near active route corridor
+      zoom: 12,
+      zoomControl: false,
+      layers: [streetLayer]
+    });
+
+    map.on("dragstart", () => {
+      autoCenter = false;
+      btnRecenter.classList.remove("active");
+    });
+  }
+
+  function getBusIcon(heading = 0) {
+    return L.divIcon({
+      className: "bus-custom-marker",
+      html: `
+        <div class="gmap-bus-container">
+          <div class="gmap-pulse-wave"></div>
+          <div class="bus-nav-compass" style="transform: rotate(${heading}deg);">
+            <div class="gmap-nav-pointer"></div>
+            <div class="gmap-nav-disc">
+              <svg viewBox="0 0 24 24" class="gmap-bus-svg">
+                <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      `,
+      iconSize: [48, 48],
+      iconAnchor: [24, 24]
+    });
+  }
+
+  // ----------------------------------------------------
+  // Google Maps-Style Smooth Marker Animation
+  // ----------------------------------------------------
+  let lastUpdatePerfTime = 0;
+
+  function animateMarkerTo(targetPos, targetHeading) {
+    const now = performance.now();
+    let durationMs = 1000;
+    if (lastUpdatePerfTime > 0) {
+      const delta = now - lastUpdatePerfTime;
+      // Dynamically match incoming GPS arrival cadence (600ms - 2200ms)
+      durationMs = Math.max(600, Math.min(delta * 1.05, 2200));
+    }
+    lastUpdatePerfTime = now;
+
+    if (!busMarker) {
+      currentMarkerPos = targetPos;
+      currentHeading = targetHeading;
+      busMarker = L.marker(targetPos, {
+        icon: getBusIcon(targetHeading),
+        zIndexOffset: 1000
+      }).addTo(map);
+
+      map.setView(targetPos, 16);
+      autoCenter = true;
+      btnRecenter.classList.add("active");
+      return;
+    }
+
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+
+    const startPos = currentMarkerPos || [busMarker.getLatLng().lat, busMarker.getLatLng().lng];
+    const startLat = Array.isArray(startPos) ? startPos[0] : startPos.lat;
+    const startLng = Array.isArray(startPos) ? startPos[1] : startPos.lng;
+
+    const targetLat = targetPos[0];
+    const targetLng = targetPos[1];
+
+    let startH = currentHeading;
+    let diffH = (targetHeading - startH) % 360;
+    if (diffH > 180) diffH -= 360;
+    if (diffH < -180) diffH += 360;
+
+    const startTime = performance.now();
+
+    function step(currentTime) {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / durationMs, 1);
+      const ease = 1 - Math.pow(1 - progress, 3); // Smooth cubic ease-out
+
+      const curLat = startLat + (targetLat - startLat) * ease;
+      const curLng = startLng + (targetLng - startLng) * ease;
+      const curH = (startH + diffH * ease + 360) % 360;
+
+      currentMarkerPos = [curLat, curLng];
+      currentHeading = curH;
+
+      busMarker.setLatLng(currentMarkerPos);
+
+      // Mutate rotation style directly for 60 FPS silky smooth performance
+      const markerEl = busMarker.getElement();
+      if (markerEl) {
+        const compassEl = markerEl.querySelector(".bus-nav-compass");
+        if (compassEl) {
+          compassEl.style.transform = `rotate(${Math.round(curH)}deg)`;
+        }
+      }
+
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(step);
+      } else {
+        animationFrameId = null;
+      }
+    }
+
+    animationFrameId = requestAnimationFrame(step);
+
+    // Google Maps-style smooth camera following
+    if (autoCenter) {
+      map.panTo(targetPos, { animate: true, duration: durationMs / 1000, easeLinearity: 0.3 });
+    }
+  }
+
+  // ----------------------------------------------------
+  // Multi-Bus UI & Selection Handling
+  // ----------------------------------------------------
+  function updateBusInList(busId, updates = {}) {
+    if (!busId) return;
+    const upperId = busId.toUpperCase();
+    const idx = availableBusesList.findIndex((b) => b.busId === upperId);
+    if (idx !== -1) {
+      availableBusesList[idx] = { ...availableBusesList[idx], ...updates };
+    } else {
+      availableBusesList.push({
+        busId: upperId,
+        name: upperId,
+        status: "idle",
+        ...updates
+      });
+    }
+    renderBusSelectorOptions();
+    if (busesModal && busesModal.style.display !== "none") {
+      renderAvailableBusesModal();
+    }
+  }
+
+  function renderBusSelectorOptions() {
+    if (!busSelect || !availableBusesList || availableBusesList.length === 0) return;
+
+    const prevValue = busSelect.value || currentSelectedBusId;
+    busSelect.innerHTML = "";
+
+    availableBusesList.forEach((bus) => {
+      const opt = document.createElement("option");
+      opt.value = bus.busId;
+      let statusEmoji = "⚪";
+      if (bus.status === "live") statusEmoji = "🟢";
+      else if (bus.status === "off_route") statusEmoji = "🔴";
+      else if (bus.status === "stopped") statusEmoji = "🟡";
+
+      opt.textContent = `${statusEmoji} ${bus.busId} (${(bus.status || "IDLE").toUpperCase()})`;
+      if (bus.busId === prevValue) {
+        opt.selected = true;
+      }
+      busSelect.appendChild(opt);
+    });
+
+    if (busSelect.value !== prevValue) {
+      busSelect.value = prevValue;
+    }
+  }
+
+  function renderAvailableBusesModal() {
+    if (!busesListContainer) return;
+    if (!availableBusesList || availableBusesList.length === 0) {
+      busesListContainer.innerHTML = '<div style="text-align: center; color: #5f6368; padding: 24px;">Loading available buses...</div>';
+      return;
+    }
+
+    busesListContainer.innerHTML = "";
+    availableBusesList.forEach((bus) => {
+      const isCurrent = bus.busId === currentSelectedBusId;
+      const card = document.createElement("div");
+      card.className = `bus-list-item ${isCurrent ? "selected" : ""}`;
+
+      let badgeClass = bus.status || "idle";
+      let badgeLabel = (bus.status || "IDLE").toUpperCase();
+      if (badgeClass === "live") badgeLabel = "LIVE GPS";
+      if (badgeClass === "off_route") badgeLabel = "OFF ROUTE";
+
+      const routeName = bus.routeName ? `🛣️ ${bus.routeName}` : "🛣️ Unassigned Route";
+      const speedSnippet = (bus.status === "live" && typeof bus.speed === "number")
+        ? ` • ${bus.speed} km/h`
+        : "";
+
+      card.innerHTML = `
+        <div class="bus-item-info">
+          <div class="bus-item-title-row">
+            <span class="bus-item-id">🚌 ${bus.busId}</span>
+            <span class="bus-item-badge ${badgeClass}">${badgeLabel}</span>
+          </div>
+          <div class="bus-item-route" title="${routeName}">${routeName}${speedSnippet}</div>
+        </div>
+        <button type="button" class="btn-track-this ${isCurrent ? "active" : ""}">
+          ${isCurrent ? "✓ Tracking" : "Track Bus"}
+        </button>
+      `;
+
+      card.addEventListener("click", () => {
+        switchBus(bus.busId);
+        closeBusesModal();
+      });
+
+      busesListContainer.appendChild(card);
+    });
+  }
+
+  function openBusesModal() {
+    if (busesModal) {
+      busesModal.style.display = "flex";
+      renderAvailableBusesModal();
+    }
+  }
+
+  function closeBusesModal() {
+    if (busesModal) {
+      busesModal.style.display = "none";
+    }
+  }
+
+  async function switchBus(newBusId) {
+    if (!newBusId) return;
+    const upperId = newBusId.toUpperCase();
+    currentSelectedBusId = upperId;
+
+    if (busSelect) {
+      busSelect.value = upperId;
+    }
+
+    // 1. Clear previous live bus marker & polyline
+    if (busMarker) {
+      map.removeLayer(busMarker);
+      busMarker = null;
+    }
+    if (accuracyCircle) {
+      map.removeLayer(accuracyCircle);
+      accuracyCircle = null;
+    }
+    currentMarkerPos = null;
+    if (activePolyline) {
+      map.removeLayer(activePolyline);
+      activePolyline = null;
+    }
+    sessionCoordinates = [];
+    currentSessionId = null;
+
+    // 2. Set connecting status
+    coordsText.textContent = `Connecting to ${upperId}...`;
+    setStatusBadge("stopped", "CONNECTING");
+    motionStatus.textContent = `Switched to ${upperId}`;
+    speedDisplay.textContent = "0 km/h";
+    distDisplay.textContent = "0.00 km";
+    accDisplay.textContent = "--";
+    pingDisplay.textContent = "--";
+
+    // 3. Query Socket.IO for new bus
+    if (socket && socket.connected) {
+      socket.emit("query_bus", upperId);
+    }
+
+    // 4. Query HTTP fallback for selected bus
+    await pollLocation();
+
+    // 5. Look up route assigned to this bus and render it
+    const busInfo = availableBusesList.find((b) => b.busId === upperId);
+    if (busInfo && busInfo.routeId) {
+      await fetchRouteById(busInfo.routeId);
+    }
+
+    renderBusSelectorOptions();
+    renderAvailableBusesModal();
+  }
+
+  async function fetchAvailableBuses() {
+    try {
+      const res = await fetch("/api/buses");
+      if (res.ok) {
+        const buses = await res.json();
+        if (Array.isArray(buses) && buses.length > 0) {
+          availableBusesList = buses;
+          renderBusSelectorOptions();
+          if (busesModal && busesModal.style.display !== "none") {
+            renderAvailableBusesModal();
+          }
+
+          // If current bus route isn't rendered yet, fetch it
+          const cur = buses.find((b) => b.busId === currentSelectedBusId);
+          if (cur && cur.routeId && (!currentActiveRoute || currentActiveRoute.id !== cur.routeId)) {
+            fetchRouteById(cur.routeId);
+          }
+        }
+      }
+    } catch (e) {
+      // Quiet background refresh
+    }
+  }
+
+  async function fetchRouteById(routeId) {
+    if (!routeId) return;
+    if (routesCache.has(routeId)) {
+      renderActiveRoute(routesCache.get(routeId));
+      return;
+    }
+    try {
+      const res = await fetch(`/api/routes/${routeId}`);
+      if (res.ok) {
+        const route = await res.json();
+        routesCache.set(routeId, route);
+        renderActiveRoute(route);
+      }
+    } catch (e) {
+      console.warn("Failed to fetch route:", e);
+    }
+  }
+
+  // ----------------------------------------------------
+  // Automatic Session Synchronization
+  // ----------------------------------------------------
+  function handleSessionStarted(newSessionId, busId) {
+    if (busId && busId.toUpperCase() !== currentSelectedBusId) return;
+
+    if (activePolyline) {
+      map.removeLayer(activePolyline);
+      activePolyline = null;
+    }
+    sessionCoordinates = [];
+    currentSessionId = newSessionId;
+    sessionStatus = "running";
+
+    setStatusBadge("live", "LIVE");
+    motionStatus.textContent = "Conductor started live trip";
+  }
+
+  function handleSessionStopped(busId) {
+    if (busId && busId.toUpperCase() !== currentSelectedBusId) return;
+
+    sessionStatus = "stopped";
+    setStatusBadge("stopped", "STOPPED");
+    motionStatus.textContent = "Bus Stopped (Trip Finished)";
+  }
+
+  // ----------------------------------------------------
+  // GPS Location Ingestion & Rendering
+  // ----------------------------------------------------
+  function handleBusOffRoute(data = {}) {
+    if (data.busId && data.busId.toUpperCase() !== currentSelectedBusId) return;
+
+    // 1. Immediately remove the bus marker so passengers do not mistake an old position
+    if (busMarker) {
+      map.removeLayer(busMarker);
+      busMarker = null;
+    }
+    if (accuracyCircle) {
+      map.removeLayer(accuracyCircle);
+      accuracyCircle = null;
+    }
+    currentMarkerPos = null;
+
+    // 2. Set OFF ROUTE badges and labels
+    setStatusBadge("offroute", "OFF ROUTE");
+    coordsText.textContent = "Bus Location Unavailable (Off Route)";
+    motionStatus.textContent = "Bus is outside designated route";
+    speedDisplay.textContent = "--";
+    accDisplay.textContent = "--";
+
+    const routeName = (data && data.routeName) || (currentActiveRoute && currentActiveRoute.name) || "assigned corridor";
+    const routeBanner = document.getElementById("routeBanner");
+    if (routeBanner) {
+      routeBanner.style.display = "block";
+      routeBanner.style.color = "#d93025";
+      routeBanner.textContent = `⚠️ ${currentSelectedBusId} is currently off designated route (${routeName}). Live marker hidden.`;
+    }
+  }
+
+  function processLocationUpdate(loc) {
+    if (!loc) return;
+
+    // Check if this update belongs to currently selected bus
+    if (loc.busId && loc.busId.toUpperCase() !== currentSelectedBusId) {
+      return;
+    }
+
+    if (loc.isOffRoute) {
+      handleBusOffRoute(loc);
+      return;
+    }
+
+    if (typeof loc.lat !== "number" || typeof loc.lng !== "number") {
+      return;
+    }
+
+    // Restore banner color if recovering from off-route
+    const routeBanner = document.getElementById("routeBanner");
+    if (routeBanner && currentActiveRoute) {
+      routeBanner.style.color = "#1a73e8";
+      const stopsCount = (currentActiveRoute.stops || []).length;
+      routeBanner.textContent = `🛣️ ${currentActiveRoute.name} (${stopsCount} stop${stopsCount === 1 ? '' : 's'} • ${currentActiveRoute.distanceKm || 0} km)`;
+    }
+
+    // Check if a new session started
+    if (loc.sessionId && currentSessionId && loc.sessionId !== currentSessionId) {
+      handleSessionStarted(loc.sessionId, loc.busId);
+    } else if (loc.sessionId) {
+      currentSessionId = loc.sessionId;
+    }
+
+    if (loc.sessionStatus) {
+      sessionStatus = loc.sessionStatus;
+    }
+
+    lastReceivedTime = Date.now();
+
+    const actualLat = loc.lat;
+    const actualLng = loc.lng;
+    const targetPos = [actualLat, actualLng];
+    const heading = loc.heading || 0;
+
+    // 1. Smoothly move marker according to actual coordinates
+    animateMarkerTo(targetPos, heading);
+
+    // 2. Update accuracy circle
+    if (typeof loc.accuracy === "number" && loc.accuracy > 0) {
+      if (!accuracyCircle) {
+        accuracyCircle = L.circle(targetPos, {
+          radius: loc.accuracy,
+          color: "#1a73e8",
+          fillColor: "#1a73e8",
+          fillOpacity: 0.12,
+          weight: 1
+        }).addTo(map);
+      } else {
+        accuracyCircle.setLatLng(targetPos).setRadius(loc.accuracy);
+      }
+      accDisplay.textContent = `±${Math.round(loc.accuracy)} m`;
+    } else {
+      if (accuracyCircle) {
+        map.removeLayer(accuracyCircle);
+        accuracyCircle = null;
+      }
+      accDisplay.textContent = "GPS Fix";
+    }
+
+    // 3. Update UI labels
+    coordsText.textContent = `${actualLat.toFixed(5)}, ${actualLng.toFixed(5)}`;
+
+    // 4. Update Speed and Status
+    const speed = loc.speed || 0;
+    speedDisplay.textContent = `${speed} km/h`;
+
+    if (sessionStatus === "stopped") {
+      setStatusBadge("stopped", "STOPPED");
+      motionStatus.textContent = "Bus Stopped";
+    } else {
+      setStatusBadge("live", "LIVE");
+      motionStatus.textContent = speed > 2 ? `In Motion • ${speed} km/h` : "Stationary / Idle";
+    }
+
+    if (loc.distanceTraveledKm !== undefined) {
+      distDisplay.textContent = `${Number(loc.distanceTraveledKm).toFixed(2)} km`;
+    }
+
+    updatePingTimeDisplay();
+  }
+
+  function setStatusBadge(type, label) {
+    statusBadge.className = `status-badge ${type}`;
+    statusLabel.textContent = label;
+  }
+
+  function updatePingTimeDisplay() {
+    if (!lastReceivedTime) {
+      pingDisplay.textContent = "--";
+      return;
+    }
+    const ageSec = Math.round((Date.now() - lastReceivedTime) / 1000);
+    if (ageSec < 4) {
+      pingDisplay.textContent = "Just now";
+    } else {
+      pingDisplay.textContent = `${ageSec}s ago`;
+    }
+
+    if (sessionStatus === "running") {
+      if (ageSec > 40) {
+        setStatusBadge("offline", "SIGNAL LOST");
+      } else if (ageSec > 18) {
+        setStatusBadge("stopped", "WEAK SIGNAL");
+      } else {
+        setStatusBadge("live", "LIVE");
+      }
+    }
+  }
+
+  // ----------------------------------------------------
+  // Planned Route Information (Reference for Map Matching, Not Drawn on Map)
+  // ----------------------------------------------------
+  function renderActiveRoute(route) {
+    currentActiveRoute = route;
+    const routeBanner = document.getElementById("routeBanner");
+
+    // Remove any legacy layers if present
+    if (plannedRouteLayer) {
+      map.removeLayer(plannedRouteLayer);
+      plannedRouteLayer = null;
+    }
+    plannedStopsLayers.forEach((l) => map.removeLayer(l));
+    plannedStopsLayers = [];
+
+    if (!route || !route.geometry || route.geometry.length === 0) {
+      if (routeBanner) routeBanner.style.display = "none";
+      return;
+    }
+
+    if (routeBanner) {
+      routeBanner.style.display = "block";
+      const stopsCount = (route.stops || []).length;
+      routeBanner.textContent = `🛣️ ${route.name} (${stopsCount} stop${stopsCount === 1 ? '' : 's'} • ${route.distanceKm || 0} km)`;
+    }
+
+    // Google Maps style: Route polyline is NOT drawn on passenger map.
+    // The route geometry serves as the constraint for GPS road matching.
+    // Fit initial view to route corridor if bus marker has not appeared yet
+    if (!busMarker && route.geometry.length > 0) {
+      try {
+        const bounds = L.latLngBounds(route.geometry);
+        map.fitBounds(bounds, { padding: [50, 50] });
+      } catch (e) {}
+    }
+  }
+
+  async function pollActiveRoute() {
+    try {
+      const bus = availableBusesList.find((b) => b.busId === currentSelectedBusId);
+      const url = (bus && bus.routeId) ? `/api/routes/${bus.routeId}` : "/api/routes/active";
+      const res = await fetch(url);
+      if (res.ok) {
+        const route = await res.json();
+        renderActiveRoute(route);
+      }
+    } catch (e) {
+      // Quiet background sync
+    }
+  }
+
+  // ----------------------------------------------------
+  // Network: Socket.IO Real-Time Stream
+  // ----------------------------------------------------
+  function initRealtimeStream() {
+    try {
+      if (typeof io !== "undefined") {
+        socket = io({
+          transports: ["websocket", "polling"],
+          reconnectionAttempts: 10,
+          reconnectionDelay: 2000
+        });
+
+        socket.on("connect", () => {
+          if (sessionStatus === "running") {
+            setStatusBadge("live", "LIVE");
+          }
+          if (currentSelectedBusId) {
+            socket.emit("query_bus", currentSelectedBusId);
+          }
+        });
+
+        socket.on("location_update", (loc) => {
+          updateBusInList(loc.busId, {
+            status: loc.isOffRoute ? "off_route" : "live",
+            routeName: loc.routeName,
+            routeId: loc.routeId,
+            speed: loc.speed,
+            lastUpdate: loc.updatedAt,
+            hasLocation: !loc.isOffRoute
+          });
+
+          if (loc.busId && loc.busId.toUpperCase() === currentSelectedBusId) {
+            processLocationUpdate(loc);
+          }
+        });
+
+        // Bus drifted outside assigned route corridor
+        socket.on("bus_off_route", (data) => {
+          updateBusInList(data.busId, {
+            status: "off_route",
+            routeName: data.routeName,
+            routeId: data.routeId,
+            hasLocation: false
+          });
+
+          if (data.busId && data.busId.toUpperCase() === currentSelectedBusId) {
+            handleBusOffRoute(data);
+          }
+        });
+
+        socket.on("session_started", (data) => {
+          updateBusInList(data.busId, {
+            status: "live",
+            routeId: data.routeId,
+            routeName: data.routeName
+          });
+
+          if (data.busId && data.busId.toUpperCase() === currentSelectedBusId) {
+            handleSessionStarted(data.sessionId, data.busId);
+            if (data.routeId) {
+              fetchRouteById(data.routeId);
+            }
+          }
+        });
+
+        socket.on("session_stopped", (data) => {
+          const busId = data ? data.busId : null;
+          updateBusInList(busId, { status: "stopped" });
+
+          if (!busId || busId.toUpperCase() === currentSelectedBusId) {
+            handleSessionStopped(busId);
+          }
+        });
+
+        socket.on("buses_update", (buses) => {
+          if (Array.isArray(buses)) {
+            availableBusesList = buses;
+            renderBusSelectorOptions();
+            if (busesModal && busesModal.style.display !== "none") {
+              renderAvailableBusesModal();
+            }
+
+            const current = buses.find((b) => b.busId === currentSelectedBusId);
+            if (current && current.routeId && (!currentActiveRoute || currentActiveRoute.id !== current.routeId)) {
+              fetchRouteById(current.routeId);
+            }
+          }
+        });
+
+        socket.on("bus_state", (state) => {
+          if (state && state.busId === currentSelectedBusId) {
+            if (state.activeRoute) {
+              renderActiveRoute(state.activeRoute);
+            }
+            if (state.isOffRoute) {
+              handleBusOffRoute(state);
+            } else if (state.busLocation) {
+              processLocationUpdate(state.busLocation);
+            } else {
+              sessionStatus = (state.session && state.session.status) || "stopped";
+              setStatusBadge("stopped", sessionStatus === "running" ? "WAITING FOR GPS" : "STOPPED");
+              motionStatus.textContent = sessionStatus === "running" ? "Waiting for conductor GPS" : "Waiting for conductor to start";
+              coordsText.textContent = "Bus is idle (Waiting for conductor)";
+            }
+          }
+        });
+
+        socket.on("state_init", (data) => {
+          if (data && data.availableBuses) {
+            availableBusesList = data.availableBuses;
+            renderBusSelectorOptions();
+            if (busesModal && busesModal.style.display !== "none") {
+              renderAvailableBusesModal();
+            }
+          }
+
+          if (data && data.activeRoute) {
+            renderActiveRoute(data.activeRoute);
+          }
+
+          if (data && data.session && (!data.session.busId || data.session.busId === currentSelectedBusId)) {
+            sessionStatus = data.session.status;
+            currentSessionId = data.session.id;
+
+            if (data.session.history && data.session.history.length > 0) {
+              sessionCoordinates = data.session.history.map(p => [p.lat, p.lng]);
+            }
+          }
+
+          if (data && data.isOffRoute) {
+            handleBusOffRoute(data);
+          } else if (data && data.busLocation && (!data.busLocation.busId || data.busLocation.busId === currentSelectedBusId)) {
+            processLocationUpdate(data.busLocation);
+          } else {
+            setStatusBadge("stopped", sessionStatus === "running" ? "WAITING FOR GPS" : "STOPPED");
+            motionStatus.textContent = sessionStatus === "running" ? "Waiting for conductor GPS" : "Waiting for conductor to start";
+          }
+        });
+
+        // Listen for live route events emitted by the route editor
+        socket.on("route_activated", (route) => {
+          const cur = availableBusesList.find((b) => b.busId === currentSelectedBusId);
+          if (!cur || !cur.routeId || cur.routeId === route.id) {
+            renderActiveRoute(route);
+          }
+        });
+
+        socket.on("route_updated", (route) => {
+          if (route && (route.isActive || (currentActiveRoute && currentActiveRoute.id === route.id))) {
+            renderActiveRoute(route);
+          }
+        });
+
+        socket.on("route_deleted", (data) => {
+          if (currentActiveRoute && currentActiveRoute.id === data.id) {
+            renderActiveRoute(null);
+          }
+        });
+
+        socket.on("disconnect", () => {
+          setStatusBadge("offline", "OFFLINE (Reconnecting)");
+        });
+
+        socket.on("connect_error", () => {
+          // Socket.IO will auto-fallback to long-polling
+        });
+      }
+    } catch (err) {
+      console.warn("Socket.IO init warning:", err);
+    }
+  }
+
+  // ----------------------------------------------------
+  // Network: Periodic Sync (GET /get-location)
+  // ----------------------------------------------------
+  async function pollLocation() {
+    try {
+      const res = await fetch(`/get-location?busId=${encodeURIComponent(currentSelectedBusId)}`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+
+      if (data && data.isOffRoute) {
+        handleBusOffRoute(data);
+        return;
+      }
+
+      if (!data || !data.hasLocation) {
+        if (data && data.sessionStatus === "running") {
+          sessionStatus = "running";
+          setStatusBadge("live", "WAITING FOR GPS");
+          coordsText.textContent = `${currentSelectedBusId}: Conductor active, acquiring GPS...`;
+          motionStatus.textContent = "Waiting for initial GPS coordinates";
+        } else {
+          sessionStatus = "stopped";
+          setStatusBadge("stopped", "STOPPED");
+          coordsText.textContent = `${currentSelectedBusId} is idle (Waiting for conductor)`;
+          motionStatus.textContent = "Tracking Stopped";
+        }
+        return;
+      }
+
+      processLocationUpdate(data);
+    } catch (err) {
+      setStatusBadge("disconnected", "DISCONNECTED");
+      motionStatus.textContent = "Cannot reach server";
+    }
+  }
+
+  // ----------------------------------------------------
+  // Event Listeners for Map Controls & Bus Selector
+  // ----------------------------------------------------
+  if (busSelect) {
+    busSelect.addEventListener("change", (e) => {
+      switchBus(e.target.value);
+    });
+  }
+
+  if (btnTopAvailableBuses) {
+    btnTopAvailableBuses.addEventListener("click", openBusesModal);
+  }
+
+  if (btnAvailableBuses) {
+    btnAvailableBuses.addEventListener("click", openBusesModal);
+  }
+
+  if (btnCloseBusesModal) {
+    btnCloseBusesModal.addEventListener("click", closeBusesModal);
+  }
+
+  if (busesModal) {
+    busesModal.addEventListener("click", (e) => {
+      if (e.target === busesModal) {
+        closeBusesModal();
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeBusesModal();
+    }
+  });
+
+  btnSatellite.addEventListener("click", () => {
+    if (isSatellite) {
+      map.removeLayer(satelliteLayer);
+      map.addLayer(streetLayer);
+      isSatellite = false;
+      btnSatellite.classList.remove("active");
+      satText.textContent = "Satellite View";
+    } else {
+      map.removeLayer(streetLayer);
+      map.addLayer(satelliteLayer);
+      isSatellite = true;
+      btnSatellite.classList.add("active");
+      satText.textContent = "Street View";
+    }
+  });
+
+  btnRecenter.addEventListener("click", () => {
+    autoCenter = true;
+    btnRecenter.classList.add("active");
+    if (currentMarkerPos) {
+      map.flyTo(currentMarkerPos, 16, { animate: true, duration: 0.8 });
+    }
+  });
+
+  btnZoomIn.addEventListener("click", () => map.zoomIn());
+  btnZoomOut.addEventListener("click", () => map.zoomOut());
+
+  // Periodically refresh ping timestamp display
+  setInterval(updatePingTimeDisplay, 1000);
+
+  // Automatic View-Only Initialization
+  initMap();
+  initRealtimeStream();
+  fetchAvailableBuses();
+  pollActiveRoute();
+  pollLocation();
+  setInterval(pollLocation, 3500); // Background safety sync
+  setInterval(fetchAvailableBuses, 5000); // Background bus list sync
+  setInterval(pollActiveRoute, 10000); // Background route refresh
+</script>
+
+</body>
+</html>
