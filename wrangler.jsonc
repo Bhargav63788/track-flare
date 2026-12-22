@@ -41,8 +41,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "bus-tracker-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "track-flare-db",
+      "database_id": "6cd9a0bf-28a6-47cf-a6a7-2269eb3add8f",
       "migrations_dir": "migrations"
     }
   ],
